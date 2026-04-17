@@ -64,6 +64,10 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
         try {
           const response = await api.get('/auth/me');
           setUser(response.data.user);
+          
+          // Fetch favorites
+          const favsResponse = await api.get('/favorites');
+          setFavorites(favsResponse.data.favorites);
         } catch (error) {
           console.error('Failed to restore session', error);
           localStorage.removeItem('accessToken');
@@ -80,12 +84,17 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     setBookings(prev => [...prev, booking]);
   };
 
-  const toggleFavorite = (eventId: string) => {
-    setFavorites(prev => 
-      prev.includes(eventId)
-        ? prev.filter(id => id !== eventId)
-        : [...prev, eventId]
-    );
+  const toggleFavorite = async (eventId: string) => {
+    try {
+      const response = await api.post('/favorites/toggle', { eventId });
+      if (response.data.status === 'added') {
+        setFavorites(prev => [...prev, eventId]);
+      } else {
+        setFavorites(prev => prev.filter(id => id !== eventId));
+      }
+    } catch (error) {
+      console.error('Failed to toggle favorite', error);
+    }
   };
 
   const login = async (email: string, password: string) => {
@@ -96,6 +105,10 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     localStorage.setItem('refreshToken', refreshToken);
     
     setUser(user);
+
+    // Fetch favorites
+    const favsResponse = await api.get('/favorites');
+    setFavorites(favsResponse.data.favorites);
   };
 
   const register = async (name: string, email: string, password: string) => {
@@ -106,6 +119,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     localStorage.setItem('refreshToken', refreshToken);
     
     setUser(user);
+    setFavorites([]); // New users have no favorites
   };
 
   const logout = async () => {
