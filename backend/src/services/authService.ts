@@ -1,0 +1,125 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+import db from '../config/db.js';
+
+const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'access-secret-key';
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'refresh-secret-key';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  avatar?: string;
+  created_at: Date;
+}
+
+export class AuthService {
+  static async register(name: string, email: string, password: string, role: string = 'user') {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    
+    const result = await db.query(
+      `INSERT INTO users (name, email, password, role) 
+       VALUES ($1, $2, $3, $4) 
+       RETURNING id, name, email, role, avatar, created_at`,
+      [name, email.toLowerCase(), hashedPassword, role]
+    );
+
+    const user = result.rows[0];
+    const tokens = await this.generateTokens(user);
+
+    return { user, ...tokens };
+  }
+
+  static async login(email: string, password: string) {
+    const result = await db.query(
+      'SELECT * FROM users WHERE email = $1',
+      [email.toLowerCase()]
+    );
+
+    const user = result.rows[0];
+    if (!user) {
+      throw new Error('Invalid email or password');
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
+      throw new Error('Invalid email or password');
+    }
+
+    const tokens = await this.generateTokens(user);
+    
+    // Remove password from user object
+    const { password: _, ...userWithoutPassword } = user;
+
+    return { user: userWithoutPassword, ...tokens };
+  }
+
+  static async refresh(refreshToken: string) {
+    try {
+      const payload = jwt.verify(refreshToken, JWT_REFRESH_SECRET) as any;
+      const tokenHash = this.hashToken(refreshToken);
+
+      const result = await db.query(
+        'SELECT * FROM refresh_tokens WHERE token_hash = $1 AND user_id = $2',
+        [tokenHash, payload.userId]
+      );
+
+      const tokenEntry = result.rows[0];
+      if (!tokenEntry) {
+        throw new Error('Invalid refresh token');
+      }
+
+      if (new Date(tokenEntry.expires_at) < new Date()) {
+        await this.revokeRefreshToken(refreshToken);
+        throw new Error('Refresh token expired');
+      }
+
+      // Important: Fetch fresh user data to include current role
+      const userResult = await db.query('SELECT * FROM users WHERE id = $1', [payload.userId]);
+      const user = userResult.rows[0];
+      
+      if (!user) throw new Error('User not found');
+
+      // Generate new pair and rotate refresh token
+      await this.revokeRefreshToken(refreshToken);
+      const tokens = await this.generateTokens(user);
+
+      return tokens;
+    } catch (err) {
+      throw new Error('Invalid refresh token');
+    }
+  }
+
+  static async logout(refreshToken: string) {
+    await this.revokeRefreshToken(refreshToken);
+  }
+
+  private static async generateTokens(user: any) {
+    const payload = { userId: user.id, email: user.email, role: user.role };
+    
+    const accessToken = jwt.sign(payload, JWT_ACCESS_SECRET, { expiresIn: '15m' });
+    const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: '7d' });
+
+    const tokenHash = this.hashToken(refreshToken);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7);
+
+    await db.query(
+      'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+      [user.id, tokenHash, expiresAt]
+    );
+
+    return { accessToken, refreshToken };
+  }
+
+  private static hashToken(token: string) {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  private static async revokeRefreshToken(token: string) {
+    const tokenHash = this.hashToken(token);
+    await db.query('DELETE FROM refresh_tokens WHERE token_hash = $1', [tokenHash]);
+  }
+}

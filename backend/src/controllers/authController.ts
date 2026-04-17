@@ -1,0 +1,70 @@
+import { Request, Response } from 'express';
+import { AuthService } from '../services/authService.js';
+import { AuthRequest } from '../middleware/authMiddleware.js';
+
+export class AuthController {
+  static async register(req: Request, res: Response) {
+    try {
+      const { name, email, password, role } = req.body;
+      if (!name || !email || !password) {
+        return res.status(400).json({ error: 'Name, email and password are required' });
+      }
+
+      const result = await AuthService.register(name, email, password, role);
+      res.status(201).json(result);
+    } catch (err: any) {
+      if (err.message.includes('unique constraint') || err.message.includes('already registered')) {
+        return res.status(400).json({ error: 'Email already registered' });
+      }
+      res.status(500).json({ error: err.message || 'Registration failed' });
+    }
+  }
+
+  static async login(req: Request, res: Response) {
+    try {
+      const { email, password } = req.body;
+      if (!email || !password) {
+        return res.status(400).json({ error: 'Email and password are required' });
+      }
+
+      const result = await AuthService.login(email, password);
+      res.status(200).json(result);
+    } catch (err: any) {
+      res.status(401).json({ error: err.message || 'Authentication failed' });
+    }
+  }
+
+  static async refresh(req: Request, res: Response) {
+    try {
+      const { refreshToken } = req.body;
+      if (!refreshToken) {
+        return res.status(400).json({ error: 'Refresh token required' });
+      }
+
+      const tokens = await AuthService.refresh(refreshToken);
+      res.status(200).json(tokens);
+    } catch (err: any) {
+      res.status(401).json({ error: err.message || 'Invalid refresh token' });
+    }
+  }
+
+  static async logout(req: Request, res: Response) {
+    try {
+      const { refreshToken } = req.body;
+      if (refreshToken) {
+        await AuthService.logout(refreshToken);
+      }
+      res.status(200).json({ message: 'Logged out successfully' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'Logout failed' });
+    }
+  }
+
+  static async me(req: AuthRequest, res: Response) {
+    try {
+      res.json({ user: req.user });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+}
