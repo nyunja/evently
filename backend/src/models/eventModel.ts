@@ -12,20 +12,43 @@ export interface Event {
   category: string;
   price: number;
   rating: number;
+  status: 'pending' | 'approved' | 'rejected';
   organizer_id?: number;
+  organizer_name?: string;
+  organizer_avatar?: string;
 }
 
-export const getAllEvents = async (): Promise<Event[]> => {
-  const result = await db.query('SELECT * FROM events ORDER BY created_at DESC');
+export const getAllEvents = async (status?: string): Promise<Event[]> => {
+  let query = `
+    SELECT e.*, u.name as organizer_name, u.avatar as organizer_avatar 
+    FROM events e
+    LEFT JOIN users u ON e.organizer_id = u.id
+  `;
+  const params: any[] = [];
+
+  if (status) {
+    query += ' WHERE e.status = $1';
+    params.push(status);
+  }
+
+  query += ' ORDER BY e.created_at DESC';
+  
+  const result = await db.query(query, params);
   return result.rows;
 };
 
 export const getEventById = async (id: number): Promise<Event | null> => {
-  const result = await db.query('SELECT * FROM events WHERE id = $1', [id]);
+  const result = await db.query(
+    `SELECT e.*, u.name as organizer_name, u.avatar as organizer_avatar 
+     FROM events e
+     LEFT JOIN users u ON e.organizer_id = u.id
+     WHERE e.id = $1`,
+    [id]
+  );
   return result.rows[0] || null;
 };
 
-export const createEvent = async (event: Omit<Event, 'id'>): Promise<Event> => {
+export const createEvent = async (event: Omit<Event, 'id' | 'status'> & { status?: string }): Promise<Event> => {
   const {
     title,
     description,
@@ -38,11 +61,12 @@ export const createEvent = async (event: Omit<Event, 'id'>): Promise<Event> => {
     price,
     rating,
     organizer_id,
+    status = 'pending',
   } = event;
 
   const result = await db.query(
-    `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, organizer_id) 
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) 
+    `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, organizer_id, status) 
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) 
      RETURNING *`,
     [
       title,
@@ -56,8 +80,38 @@ export const createEvent = async (event: Omit<Event, 'id'>): Promise<Event> => {
       price,
       rating,
       organizer_id,
+      status,
     ]
   );
 
   return result.rows[0];
 };
+
+export const updateEvent = async (id: number, event: Partial<Event>): Promise<Event | null> => {
+  const fields = Object.keys(event).filter(k => !['id', 'created_at', 'organizer_name', 'organizer_avatar'].includes(k));
+  if (fields.length === 0) return null;
+
+  const setClause = fields.map((f, i) => `${f} = $${i + 2}`).join(', ');
+  const values = fields.map(f => (event as any)[f]);
+
+  const result = await db.query(
+    `UPDATE events SET ${setClause} WHERE id = $1 RETURNING *`,
+    [id, ...values]
+  );
+
+  return result.rows[0] || null;
+};
+
+export const deleteEvent = async (id: number): Promise<boolean> => {
+  const result = await db.query('DELETE FROM events WHERE id = $1', [id]);
+  return (result.rowCount ?? 0) > 0;
+};
+
+export const updateEventStatus = async (id: number, status: string): Promise<Event | null> => {
+  const result = await db.query(
+    'UPDATE events SET status = $2 WHERE id = $1 RETURNING *',
+    [id, status]
+  );
+  return result.rows[0] || null;
+};
+
