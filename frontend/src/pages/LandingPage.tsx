@@ -1,48 +1,14 @@
 import React, { useState } from 'react';
 import { Calendar, MapPin, Clock, Star, Play, Ticket, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useEvents } from '../context/EventContext';
 
 const LandingPage: React.FC = () => {
+  const { events, loading, error } = useEvents();
   const [featuredIndex, setFeaturedIndex] = useState(0);
 
-  const featuredEvents = [
-    {
-      id: '1',
-      title: 'Summer Music Festival',
-      date: 'July 15, 2024',
-      time: '18:00',
-      venue: 'Central Park',
-      location: 'New York, NY',
-      image: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
-      category: 'Music',
-      price: 45,
-      description: 'Join us for an unforgettable evening of live music featuring top artists from around the world.',
-    },
-    {
-      id: '2',
-      title: 'Tech Conference 2024',
-      date: 'August 22, 2024',
-      time: '09:00',
-      venue: 'Convention Center',
-      location: 'San Francisco, CA',
-      image: 'https://images.pexels.com/photos/2774556/pexels-photo-2774556.jpeg',
-      category: 'Conference',
-      price: 120,
-      description: 'Discover the latest in technology with industry leaders and innovative startups.',
-    },
-    {
-      id: '3',
-      title: 'Broadway Show',
-      date: 'September 10, 2024',
-      time: '20:00',
-      venue: 'Theatre District',
-      location: 'New York, NY',
-      image: 'https://images.pexels.com/photos/3822864/pexels-photo-3822864.jpeg',
-      category: 'Theater',
-      price: 85,
-      description: 'Experience the magic of Broadway with this acclaimed musical production.',
-    },
-  ];
+  const featuredEvents = events.slice(0, 3);
+  const upcomingEvents = events.slice(3, 7);
 
   const categories = [
     { name: 'Music', icon: '🎵', count: 124, color: 'from-purple-400 to-pink-500' },
@@ -53,52 +19,45 @@ const LandingPage: React.FC = () => {
     { name: 'Festival', icon: '🎪', count: 34, color: 'from-rose-400 to-red-500' },
   ];
 
-  const upcomingEvents = [
-    {
-      id: '4',
-      title: 'Jazz Night',
-      date: 'Tonight',
-      time: '21:00',
-      venue: 'Blue Note',
-      image: 'https://images.pexels.com/photos/167636/pexels-photo-167636.jpeg',
-      category: 'Music',
-      rating: 4.8,
-      price: 35,
-    },
-    {
-      id: '5',
-      title: 'Stand-up Comedy',
-      date: 'Tomorrow',
-      time: '20:30',
-      venue: 'Comedy Club',
-      image: 'https://images.pexels.com/photos/713149/pexels-photo-713149.jpeg',
-      category: 'Comedy',
-      rating: 4.6,
-      price: 25,
-    },
-    {
-      id: '6',
-      title: 'Art Exhibition',
-      date: 'This Weekend',
-      time: '10:00',
-      venue: 'Modern Gallery',
-      image: 'https://images.pexels.com/photos/1028638/pexels-photo-1028638.jpeg',
-      category: 'Art',
-      rating: 4.9,
-      price: 15,
-    },
-    {
-      id: '7',
-      title: 'Food Festival',
-      date: 'Next Week',
-      time: '12:00',
-      venue: 'City Square',
-      image: 'https://images.pexels.com/photos/958545/pexels-photo-958545.jpeg',
-      category: 'Food',
-      rating: 4.7,
-      price: 20,
-    },
-  ];
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+        <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-gray-500 font-medium">Loading amazing events...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4 px-4 text-center">
+        <div className="p-4 bg-red-100 rounded-full">
+          <Calendar className="w-8 h-8 text-red-600" />
+        </div>
+        <h2 className="text-xl font-bold text-gray-800">Oops! Something went wrong</h2>
+        <p className="text-gray-600 max-w-md">{error}</p>
+        <button 
+          onClick={() => window.location.reload()}
+          className="px-6 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  if (events.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4 px-4 text-center">
+        <div className="p-4 bg-gray-100 rounded-full">
+          <Calendar className="w-8 h-8 text-gray-400" />
+        </div>
+        <h2 className="text-xl font-bold text-gray-800">No events found</h2>
+        <p className="text-gray-600">Check back later for exciting new events!</p>
+      </div>
+    );
+  }
 
   const nextFeatured = () => {
     setFeaturedIndex((prev) => (prev + 1) % featuredEvents.length);
@@ -109,6 +68,8 @@ const LandingPage: React.FC = () => {
   };
 
   const currentEvent = featuredEvents[featuredIndex];
+
+  if (!currentEvent) return null;
 
   return (
     <div className="space-y-8">

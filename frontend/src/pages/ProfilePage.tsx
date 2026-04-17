@@ -5,10 +5,12 @@ import {
   Ticket, Gift, Plus, Wallet
 } from 'lucide-react';
 import { useUser } from '../context/UserContext';
+import { useEvents } from '../context/EventContext';
 import { Link } from 'react-router-dom';
 
 const ProfilePage: React.FC = () => {
-  const { user, bookings, favorites, updateBalance } = useUser();
+  const { user, favorites, updateBalance } = useUser();
+  const { events } = useEvents();
   const [activeTab, setActiveTab] = useState('tickets');
   const [showAddFunds, setShowAddFunds] = useState(false);
   const [fundAmount, setFundAmount] = useState('');
@@ -65,28 +67,7 @@ const ProfilePage: React.FC = () => {
     },
   ];
 
-  const favoriteEvents = [
-    {
-      id: '4',
-      title: 'Broadway Musical',
-      date: 'Coming Soon',
-      venue: 'Broadway Theater',
-      price: 85,
-      image: 'https://images.pexels.com/photos/3822864/pexels-photo-3822864.jpeg',
-      category: 'Theater',
-      rating: 4.9,
-    },
-    {
-      id: '5',
-      title: 'Food Festival',
-      date: 'Next Month',
-      venue: 'City Square',
-      price: 20,
-      image: 'https://images.pexels.com/photos/958545/pexels-photo-958545.jpeg',
-      category: 'Food',
-      rating: 4.7,
-    },
-  ];
+  const favoriteEvents = events.filter(e => favorites.includes(e.id));
 
   const handleAddFunds = () => {
     const amount = parseFloat(fundAmount);

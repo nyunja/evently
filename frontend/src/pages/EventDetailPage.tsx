@@ -10,32 +10,34 @@ import { useUser } from '../context/UserContext';
 
 const EventDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { events } = useEvents();
-  const { favorites, toggleFavorite } = useUser();
+  const { events, updateEventStatus } = useEvents();
+  const { favorites, toggleFavorite, user } = useUser();
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
   const [selectedExtras, setSelectedExtras] = useState<{ [key: string]: number }>({});
+  
+  const currentEvent = events.find(e => e.id.toString() === id?.toString());
 
-  // Mock event data matching the design reference
-  const event = {
+  // Use a fallback or the real event data
+  const event = currentEvent || {
     id: id || '1',
-    title: 'Summer Music Festival',
-    date: '17th Dec',
-    time: '20:30',
-    venue: 'Lux Hall',
-    location: 'New York, NY',
+    title: 'Loading...',
+    date: '',
+    time: '',
+    venue: '',
+    location: '',
     image: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
-    banner: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
     category: 'Music',
-    price: 26,
-    rating: 4.8,
-    description: 'Join us for an unforgettable evening of live music featuring top artists from around the world. Experience the magic of live performance in our state-of-the-art venue.',
-    duration: '3 hours',
-    artist: 'Various Artists',
-    genres: ['Electronic', 'Pop', 'Rock'],
-    capacity: 500,
-    availableSeats: 342,
+    price: 0,
+    rating: 0,
+    description: '',
+    capacity: 0,
+    availableSeats: 0,
+    status: 'approved' as const,
+    organizer_name: 'Loading...',
+    organizer_avatar: ''
   };
+
 
   const extras = [
     {
@@ -158,7 +160,7 @@ const EventDetailPage: React.FC = () => {
             <div className="bg-white rounded-3xl overflow-hidden shadow-lg">
               <div className="relative">
                 <img
-                  src={event.banner}
+                  src={event.image}
                   alt={event.title}
                   className="w-full h-80 object-cover"
                 />
@@ -224,10 +226,6 @@ const EventDetailPage: React.FC = () => {
                       <span>{event.venue}, {event.location}</span>
                     </div>
                     <div className="flex items-center space-x-3 text-gray-600">
-                      <Clock className="w-5 h-5" />
-                      <span>{event.duration}</span>
-                    </div>
-                    <div className="flex items-center space-x-3 text-gray-600">
                       <Users className="w-5 h-5" />
                       <span>{event.availableSeats} seats available</span>
                     </div>
@@ -236,18 +234,26 @@ const EventDetailPage: React.FC = () => {
                 
                 <div>
                   <h3 className="text-xl font-bold text-gray-800 mb-4">About</h3>
-                  <p className="text-gray-600 leading-relaxed mb-4">
-                    {event.description}
+                  <p className="text-gray-600 leading-relaxed mb-6">
+                    {event.description || 'No description available for this event.'}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {event.genres.map((genre) => (
-                      <span
-                        key={genre}
-                        className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-sm"
-                      >
-                        {genre}
-                      </span>
-                    ))}
+                  
+                  <h4 className="font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <Users className="w-4 h-4" />
+                    Organized by
+                  </h4>
+                  <div className="flex items-center space-x-3 p-4 bg-emerald-50 rounded-2xl">
+                    <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center overflow-hidden">
+                      {event.organizer_avatar ? (
+                        <img src={event.organizer_avatar} alt={event.organizer_name} className="w-full h-full object-cover" />
+                      ) : (
+                        <Users className="text-emerald-500" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-bold text-gray-800">{event.organizer_name || 'System Admin'}</p>
+                      <p className="text-sm text-gray-500">Event Organizer</p>
+                    </div>
                   </div>
                 </div>
               </div>

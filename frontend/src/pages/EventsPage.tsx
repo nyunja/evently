@@ -21,93 +21,13 @@ const EventsPage: React.FC = () => {
     { value: '100+', label: '$100+' },
   ];
 
-  const mockEvents = [
-    {
-      id: '1',
-      title: 'Summer Music Festival',
-      date: 'July 15, 2024',
-      time: '18:00',
-      venue: 'Central Park',
-      location: 'New York, NY',
-      image: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
-      category: 'music',
-      price: 45,
-      rating: 4.8,
-      description: 'Join us for an unforgettable evening of live music.',
-    },
-    {
-      id: '2',
-      title: 'Broadway Musical',
-      date: 'July 20, 2024',
-      time: '20:00',
-      venue: 'Broadway Theater',
-      location: 'New York, NY',
-      image: 'https://images.pexels.com/photos/3822864/pexels-photo-3822864.jpeg',
-      category: 'theater',
-      price: 85,
-      rating: 4.9,
-      description: 'Experience the magic of Broadway.',
-    },
-    {
-      id: '3',
-      title: 'Tech Conference 2024',
-      date: 'August 5, 2024',
-      time: '09:00',
-      venue: 'Convention Center',
-      location: 'San Francisco, CA',
-      image: 'https://images.pexels.com/photos/2774556/pexels-photo-2774556.jpeg',
-      category: 'conference',
-      price: 120,
-      rating: 4.7,
-      description: 'Latest trends in technology.',
-    },
-    {
-      id: '4',
-      title: 'Jazz Night',
-      date: 'July 18, 2024',
-      time: '21:00',
-      venue: 'Blue Note',
-      location: 'New York, NY',
-      image: 'https://images.pexels.com/photos/167636/pexels-photo-167636.jpeg',
-      category: 'music',
-      price: 35,
-      rating: 4.6,
-      description: 'Smooth jazz in an intimate setting.',
-    },
-    {
-      id: '5',
-      title: 'Comedy Show',
-      date: 'July 22, 2024',
-      time: '20:30',
-      venue: 'Comedy Club',
-      location: 'Los Angeles, CA',
-      image: 'https://images.pexels.com/photos/713149/pexels-photo-713149.jpeg',
-      category: 'comedy',
-      price: 25,
-      rating: 4.5,
-      description: 'Stand-up comedy night.',
-    },
-    {
-      id: '6',
-      title: 'Art Festival',
-      date: 'August 10, 2024',
-      time: '10:00',
-      venue: 'City Park',
-      location: 'Chicago, IL',
-      image: 'https://images.pexels.com/photos/1028638/pexels-photo-1028638.jpeg',
-      category: 'festival',
-      price: 15,
-      rating: 4.8,
-      description: 'Local artists showcase their work.',
-    },
-  ];
 
-  const filteredEvents = mockEvents.filter(event => {
+  const filteredEvents = events.filter(event => {
     const matchesSearch = event.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          event.venue.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          event.location.toLowerCase().includes(searchTerm.toLowerCase());
     
-    const matchesCategory = selectedCategory === 'all' || event.category === selectedCategory;
+    const matchesCategory = selectedCategory === 'all' || event.category.toLowerCase() === selectedCategory.toLowerCase();
     
     const matchesPrice = priceRange === 'all' || 
       (priceRange === '0-25' && event.price < 25) ||

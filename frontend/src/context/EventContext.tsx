@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import api from '../services/api';
 
-interface Event {
+export interface Event {
   id: string;
   title: string;
   date: string;
@@ -14,15 +15,21 @@ interface Event {
   rating?: number;
   capacity?: number;
   availableSeats?: number;
+  status: 'pending' | 'approved' | 'rejected';
+  organizer_id?: number;
+  organizer_name?: string;
+  organizer_avatar?: string;
 }
 
 interface EventContextType {
   events: Event[];
   selectedEvent: Event | null;
   setSelectedEvent: (event: Event | null) => void;
-  addEvent: (event: Omit<Event, 'id'>) => Promise<void>;
-  updateEvent: (id: string, event: Partial<Event>) => void;
-  deleteEvent: (id: string) => void;
+  fetchEvents: (status?: string) => Promise<void>;
+  addEvent: (event: Omit<Event, 'id' | 'status'>) => Promise<void>;
+  updateEvent: (id: string, event: Partial<Event>) => Promise<void>;
+  deleteEvent: (id: string) => Promise<void>;
+  updateEventStatus: (id: string, status: string) => Promise<void>;
   loading: boolean;
   error: string | null;
 }
@@ -47,15 +54,13 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const [error, setError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
 
-  const fetchEvents = async () => {
+  const fetchEvents = async (status?: string) => {
     try {
       setLoading(true);
-      const response = await fetch('/api/events');
-      if (!response.ok) throw new Error('Failed to fetch events');
-      const data = await response.json();
-      setEvents(data);
+      const response = await api.get('/events', { params: { status } });
+      setEvents(response.data);
     } catch (err: any) {
-      setError(err.message);
+      setError(err.response?.data?.error || err.message);
     } finally {
       setLoading(false);
     }
@@ -65,39 +70,59 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     fetchEvents();
   }, []);
 
-  const addEvent = async (event: Omit<Event, 'id'>) => {
+  const addEvent = async (event: Omit<Event, 'id' | 'status'>) => {
     try {
-      const response = await fetch('/api/events', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(event),
-      });
-      if (!response.ok) throw new Error('Failed to add event');
+      await api.post('/events', event);
       await fetchEvents();
     } catch (err: any) {
-      setError(err.message);
+      const msg = err.response?.data?.error || 'Failed to add event';
+      setError(msg);
+      throw new Error(msg);
     }
   };
 
-  const updateEvent = (id: string, updatedEvent: Partial<Event>) => {
-    setEvents(prev => prev.map(event => 
-      event.id.toString() === id.toString() ? { ...event, ...updatedEvent } : event
-    ));
+  const updateEvent = async (id: string, updatedFields: Partial<Event>) => {
+    try {
+      await api.put(`/events/${id}`, updatedFields);
+      await fetchEvents();
+    } catch (err: any) {
+      const msg = err.response?.data?.error || 'Failed to update event';
+      setError(msg);
+      throw new Error(msg);
+    }
   };
 
-  const deleteEvent = (id: string) => {
-    setEvents(prev => prev.filter(event => event.id.toString() !== id.toString()));
+  const deleteEvent = async (id: string) => {
+    try {
+      await api.delete(`/events/${id}`);
+      setEvents(prev => prev.filter(e => e.id.toString() !== id.toString()));
+    } catch (err: any) {
+      const msg = err.response?.data?.error || 'Failed to delete event';
+      setError(msg);
+      throw new Error(msg);
+    }
+  };
+
+  const updateEventStatus = async (id: string, status: string) => {
+    try {
+      await api.patch(`/events/${id}/status`, { status });
+      await fetchEvents();
+    } catch (err: any) {
+      const msg = err.response?.data?.error || 'Failed to update status';
+      setError(msg);
+      throw new Error(msg);
+    }
   };
 
   const value = {
     events,
     selectedEvent,
     setSelectedEvent,
+    fetchEvents,
     addEvent,
     updateEvent,
     deleteEvent,
+    updateEventStatus,
     loading,
     error,
   };
