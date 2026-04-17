@@ -34,7 +34,7 @@ interface UserContextType {
   logout: () => void;
   addBooking: (booking: Booking) => void;
   toggleFavorite: (eventId: string) => void;
-  updateBalance: (amount: number) => void;
+  updateBalance: (amount: number) => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -63,8 +63,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       if (token) {
         try {
           const response = await api.get('/auth/me');
-          // In a real app, you'd fetch balance/bookings from a profile endpoint
-          setUser({ ...response.data.user, balance: 50.00 });
+          setUser(response.data.user);
         } catch (error) {
           console.error('Failed to restore session', error);
           localStorage.removeItem('accessToken');
@@ -96,7 +95,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
     
-    setUser({ ...user, balance: 50.00 });
+    setUser(user);
   };
 
   const register = async (name: string, email: string, password: string) => {
@@ -106,7 +105,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
     
-    setUser({ ...user, balance: 0.00 });
+    setUser(user);
   };
 
   const logout = async () => {
@@ -123,8 +122,14 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     setUser(null);
   };
 
-  const updateBalance = (amount: number) => {
-    setUser(prev => prev ? { ...prev, balance: prev.balance + amount } : null);
+  const updateBalance = async (amount: number) => {
+    try {
+      const response = await api.post('/users/topup', { amount });
+      setUser(response.data);
+    } catch (error) {
+      console.error('Failed to update balance', error);
+      throw error;
+    }
   };
 
   const value = {
