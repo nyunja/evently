@@ -85,8 +85,16 @@ const ProfilePage: React.FC = () => {
         <div className="bg-white rounded-3xl p-8 shadow-lg mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-6">
-              <div className="w-24 h-24 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center">
-                <User className="w-12 h-12 text-white" />
+              <div className="w-24 h-24 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center overflow-hidden border-4 border-white shadow-inner">
+                {user?.avatar ? (
+                  <img 
+                    src={user.avatar} 
+                    alt={user.name} 
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User className="w-12 h-12 text-white" />
+                )}
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-800 mb-2">
@@ -115,7 +123,9 @@ const ProfilePage: React.FC = () => {
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <p className="text-emerald-100 text-sm">Balance</p>
-                  <p className="text-3xl font-bold">${user?.balance?.toFixed(2)}</p>
+                  <p className="text-3xl font-bold">
+                    ${user?.balance !== undefined ? Number(user.balance).toFixed(2) : '0.00'}
+                  </p>
                 </div>
                 <Wallet className="w-8 h-8 text-emerald-100" />
               </div>

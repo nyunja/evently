@@ -248,7 +248,7 @@ const CheckoutPage: React.FC = () => {
                   <div className="flex items-center justify-between mb-4">
                     <span className="text-gray-600">Current Balance</span>
                     <span className="text-2xl font-bold text-emerald-600">
-                      ${user?.balance?.toFixed(2) || '0.00'}
+                      ${user?.balance !== undefined ? Number(user.balance).toFixed(2) : '0.00'}
                     </span>
                   </div>
                   {(user?.balance || 0) < totalPrice && (
