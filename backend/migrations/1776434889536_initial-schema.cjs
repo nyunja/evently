@@ -1,6 +1,6 @@
-export const shorthands = undefined;
+exports.shorthands = undefined;
 
-export const up = (pgm) => {
+exports.up = (pgm) => {
   pgm.createTable('users', {
     id: 'id',
     name: { type: 'varchar(255)', notNull: true },
@@ -40,7 +40,7 @@ export const up = (pgm) => {
   });
 };
 
-export const down = (pgm) => {
+exports.down = (pgm) => {
   pgm.dropTable('events');
   pgm.dropTable('users');
 };

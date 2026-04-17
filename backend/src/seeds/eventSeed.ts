@@ -97,8 +97,8 @@ async function seed() {
 
     for (const event of events) {
       await db.query(
-        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, status) 
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           event.title,
           event.description,
@@ -110,6 +110,7 @@ async function seed() {
           event.category,
           event.price,
           event.rating,
+          'approved',
         ]
       );
     }
