@@ -1,0 +1,35 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Use Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '20'
+        cache: 'npm'
+        
+    - name: Install dependencies
+      run: |
+        npm install
+        npm install --workspace=frontend
+        npm install --workspace=backend
+        
+    - name: Lint Frontend
+      run: npm run lint --workspace=frontend
+      
+    - name: Type Check Backend
+      run: npm run build --workspace=backend
+      
+    - name: Build Frontend
+      run: npm run build --workspace=frontend
