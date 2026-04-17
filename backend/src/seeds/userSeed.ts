@@ -9,27 +9,31 @@ async function seed() {
 
     // Seed Admin
     const admin = await db.query(
-      `INSERT INTO users (name, email, password, role) 
-       VALUES ($1, $2, $3, $4) 
+      `INSERT INTO users (name, email, password, role, balance, avatar) 
+       VALUES ($1, $2, $3, $4, $5, $6) 
        ON CONFLICT (email) DO UPDATE SET 
          password = EXCLUDED.password,
          role = EXCLUDED.role,
-         name = EXCLUDED.name
+         name = EXCLUDED.name,
+         balance = EXCLUDED.balance,
+         avatar = EXCLUDED.avatar
        RETURNING id`,
-      ['Admin User', 'admin@evently.com', hashedPassword, 'admin']
+      ['Admin User', 'admin@evently.com', hashedPassword, 'admin', 500.00, 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg']
     );
     const adminId = admin.rows[0].id;
     console.log('Admin user seeded.');
 
     // Seed Regular User
     const user = await db.query(
-      `INSERT INTO users (name, email, password, role) 
-       VALUES ($1, $2, $3, $4) 
+      `INSERT INTO users (name, email, password, role, balance, avatar) 
+       VALUES ($1, $2, $3, $4, $5, $6) 
        ON CONFLICT (email) DO UPDATE SET 
          password = EXCLUDED.password,
-         name = EXCLUDED.name
+         name = EXCLUDED.name,
+         balance = EXCLUDED.balance,
+         avatar = EXCLUDED.avatar
        RETURNING id`,
-      ['Regular User', 'user@evently.com', hashedPassword, 'user']
+      ['Regular User', 'user@evently.com', hashedPassword, 'user', 150.00, 'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg']
     );
     const userId = user.rows[0]?.id;
     console.log('Regular user seeded.');
