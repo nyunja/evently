@@ -50,7 +50,8 @@ export const createBooking = async (data: BookingData) => {
     const qrCode = `QR-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
     const bookingResult = await client.query(
       `INSERT INTO bookings (user_id, event_id, total_price, quantity, extras, qr_code) 
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, $6) 
+       RETURNING id, user_id as "userId", event_id as "eventId", total_price as "totalPrice", quantity, extras, qr_code as "qrCode", created_at as "bookingDate"`,
       [data.userId, data.eventId, data.totalPrice, data.quantity, JSON.stringify(data.extras), qrCode]
     );
     const booking = bookingResult.rows[0];
@@ -84,7 +85,21 @@ export const createBooking = async (data: BookingData) => {
 
 export const getBookingsByUserId = async (userId: number) => {
   const result = await db.query(
-    `SELECT b.*, e.title as event_title, e.date as event_date, e.time as event_time, e.venue, e.image as event_image
+    `SELECT 
+      b.id, 
+      b.user_id as "userId", 
+      b.event_id as "eventId", 
+      b.total_price as "totalPrice", 
+      b.quantity, 
+      b.extras, 
+      b.qr_code as "qrCode", 
+      b.created_at as "bookingDate", 
+      e.title as "eventTitle", 
+      e.date as "eventDate", 
+      e.time as "eventTime", 
+      e.venue, 
+      e.image as image,
+      (SELECT array_agg(seat_label) FROM event_seats WHERE booking_id = b.id) as seats
      FROM bookings b
      JOIN events e ON b.event_id = e.id
      WHERE b.user_id = $1
