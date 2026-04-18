@@ -68,6 +68,10 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
           // Fetch favorites
           const favsResponse = await api.get('/favorites');
           setFavorites(favsResponse.data.favorites);
+
+          // Fetch bookings
+          const bookingsResponse = await api.get('/bookings/my');
+          setBookings(bookingsResponse.data);
         } catch (error) {
           console.error('Failed to restore session', error);
           localStorage.removeItem('accessToken');
@@ -80,8 +84,20 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     checkAuth();
   }, []);
 
+  const fetchBookings = async () => {
+    try {
+      const response = await api.get('/bookings/my');
+      setBookings(response.data);
+    } catch (error) {
+      console.error('Failed to fetch bookings', error);
+    }
+  };
+
   const addBooking = (booking: Booking) => {
-    setBookings(prev => [...prev, booking]);
+    // Optionally we could just re-fetch everything to be safe
+    fetchBookings();
+    // Also re-fetch user for balance
+    api.get('/auth/me').then(res => setUser(res.data.user));
   };
 
   const toggleFavorite = async (eventId: string) => {
@@ -109,6 +125,9 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     // Fetch favorites
     const favsResponse = await api.get('/favorites');
     setFavorites(favsResponse.data.favorites);
+
+    // Fetch bookings
+    await fetchBookings();
   };
 
   const register = async (name: string, email: string, password: string) => {

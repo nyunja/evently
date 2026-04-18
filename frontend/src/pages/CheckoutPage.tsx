@@ -1,20 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { 
   ChevronLeft, CreditCard, Smartphone, Wallet,
   MapPin, Calendar, Clock, Users, Check, QrCode
 } from 'lucide-react';
 import { useUser } from '../context/UserContext';
+import { useEvents } from '../context/EventContext';
+import api from '../services/api';
 
 const CheckoutPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, addBooking, updateBalance } = useUser();
+  const { user, addBooking } = useUser();
+  const { fetchEventById } = useEvents();
+  const [eventDetails, setEventDetails] = useState<any>(null);
   
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
+  const [bookingResult, setBookingResult] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
   const [cardDetails, setCardDetails] = useState({
     number: '',
     expiry: '',
@@ -24,45 +30,61 @@ const CheckoutPage: React.FC = () => {
 
   // Get checkout data from URL params
   const ticketQuantity = parseInt(searchParams.get('tickets') || '1');
-  const selectedSeats = searchParams.get('seats')?.split(',') || [];
+  const selectedSeats = searchParams.get('seats')?.split(',').filter(s => s) || [];
   const totalPrice = parseFloat(searchParams.get('total') || '0');
+  const extrasParam = searchParams.get('extras');
+  const selectedExtras: any[] = extrasParam ? JSON.parse(decodeURIComponent(extrasParam)) : [];
 
-  // Mock event data
-  const event = {
-    id: eventId || '1',
-    title: 'Summer Music Festival',
-    date: '17th Dec, 2024',
-    time: '20:30',
-    venue: 'Lux Hall',
-    location: 'New York, NY',
-    image: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
+  useEffect(() => {
+    const loadEvent = async () => {
+      if (eventId) {
+        const data = await fetchEventById(eventId);
+        setEventDetails(data);
+      }
+    };
+    loadEvent();
+  }, [eventId]);
+
+  const event = eventDetails || {
+    title: 'Loading...',
+    image: '',
+    date: '',
+    time: '',
+    venue: '',
   };
 
   const handlePayment = async () => {
+    if (paymentMethod === 'wallet' && (user?.balance || 0) < totalPrice) {
+      setError('Insufficient wallet balance');
+      return;
+    }
+
     setIsProcessing(true);
+    setError(null);
     
-    // Simulate payment processing
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Create booking
-    const booking = {
-      id: Date.now().toString(),
-      eventId: event.id,
-      eventTitle: event.title,
-      eventDate: event.date,
-      eventTime: event.time,
-      venue: event.venue,
-      seats: selectedSeats,
-      totalPrice: totalPrice,
-      bookingDate: new Date().toISOString().split('T')[0],
-      qrCode: `QR-${Date.now()}`,
-    };
-    
-    addBooking(booking);
-    updateBalance(-totalPrice);
-    
-    setIsProcessing(false);
-    setIsComplete(true);
+    try {
+      // 1. Process payment (mock for card/phone, but wallet is handled by backend)
+      if (paymentMethod !== 'wallet') {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+      
+      // 2. Create booking on backend
+      const response = await api.post('/bookings', {
+        eventId: parseInt(eventId!),
+        quantity: ticketQuantity,
+        selectedSeats,
+        extras: selectedExtras,
+        totalPrice
+      });
+      
+      setBookingResult(response.data);
+      addBooking(response.data);
+      setIsComplete(true);
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Booking failed. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   if (isComplete) {
@@ -79,10 +101,10 @@ const CheckoutPage: React.FC = () => {
             
             <div className="bg-gray-50 rounded-2xl p-6 mb-6">
               <div className="flex items-center justify-center mb-4">
-                <QrCode className="w-16 h-16 text-gray-400" />
+                <QrCode className="w-16 h-16 text-emerald-500" />
               </div>
               <p className="text-sm text-gray-600 mb-2">Booking Reference</p>
-              <p className="font-mono font-bold text-lg">#BK{Date.now().toString().slice(-6)}</p>
+              <p className="font-mono font-bold text-lg">#{bookingResult?.qr_code || 'BK-123456'}</p>
             </div>
             
             <div className="space-y-4 mb-8">
@@ -372,13 +394,20 @@ const CheckoutPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Error Message */}
+              {error && (
+                <div className="mb-4 p-4 bg-red-50 text-red-600 rounded-2xl text-sm font-medium border border-red-100">
+                  {error}
+                </div>
+              )}
+
               {/* Payment Button */}
               <button
                 onClick={handlePayment}
                 disabled={isProcessing || (paymentMethod === 'wallet' && (user?.balance || 0) < totalPrice)}
                 className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white py-4 rounded-2xl font-semibold text-lg hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isProcessing ? 'Processing...' : `Pay $${totalPrice.toFixed(2)}`}
+                {isProcessing ? 'Processing Transaction...' : `Confirm Purchase ($${totalPrice.toFixed(2)})`}
               </button>
 
               <p className="text-xs text-gray-500 text-center mt-4">

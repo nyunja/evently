@@ -9,7 +9,7 @@ import { useEvents } from '../context/EventContext';
 import { Link } from 'react-router-dom';
 
 const ProfilePage: React.FC = () => {
-  const { user, favorites, updateBalance } = useUser();
+  const { user, bookings, favorites, updateBalance } = useUser();
   const { events } = useEvents();
   const [activeTab, setActiveTab] = useState('tickets');
   const [showAddFunds, setShowAddFunds] = useState(false);
@@ -21,51 +21,18 @@ const ProfilePage: React.FC = () => {
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  // Mock upcoming events
-  const upcomingBookings = [
-    {
-      id: '1',
-      eventTitle: 'Summer Music Festival',
-      eventDate: '17th Dec, 2024',
-      eventTime: '20:30',
-      venue: 'Lux Hall',
-      seats: ['B7', 'B8'],
-      totalPrice: 52,
-      bookingDate: '2024-12-01',
-      qrCode: 'QR-12345',
-      status: 'confirmed',
-      image: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
-    },
-    {
-      id: '2',
-      eventTitle: 'Jazz Night',
-      eventDate: '20th Dec, 2024',
-      eventTime: '21:00',
-      venue: 'Blue Note',
-      seats: ['A12'],
-      totalPrice: 35,
-      bookingDate: '2024-12-02',
-      qrCode: 'QR-12346',
-      status: 'confirmed',
-      image: 'https://images.pexels.com/photos/167636/pexels-photo-167636.jpeg',
-    },
-  ];
+  // Use bookings from context, fallback to empty array
+  const upcomingBookings = (bookings || []).filter(b => {
+    const bookingDate = new Date(b.eventDate);
+    const now = new Date();
+    return bookingDate >= now;
+  });
 
-  const pastBookings = [
-    {
-      id: '3',
-      eventTitle: 'Tech Conference 2024',
-      eventDate: '15th Nov, 2024',
-      eventTime: '09:00',
-      venue: 'Convention Center',
-      seats: ['C15'],
-      totalPrice: 120,
-      bookingDate: '2024-11-01',
-      qrCode: 'QR-12347',
-      status: 'attended',
-      image: 'https://images.pexels.com/photos/2774556/pexels-photo-2774556.jpeg',
-    },
-  ];
+  const pastBookings = (bookings || []).filter(b => {
+    const bookingDate = new Date(b.eventDate);
+    const now = new Date();
+    return bookingDate < now;
+  });
 
   const favoriteEvents = events.filter(e => favorites.includes(e.id));
 

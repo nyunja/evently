@@ -10,58 +10,36 @@ import { useUser } from '../context/UserContext';
 
 const EventDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { events, updateEventStatus } = useEvents();
-  const { favorites, toggleFavorite, user } = useUser();
+  const { favorites, toggleFavorite } = useUser();
+  const { fetchEventById } = useEvents();
+  const [eventDetails, setEventDetails] = useState<any>(null);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
   const [selectedExtras, setSelectedExtras] = useState<{ [key: string]: number }>({});
-  
-  const currentEvent = events.find(e => e.id.toString() === id?.toString());
+  const [loading, setLoading] = useState(true);
 
-  // Use a fallback or the real event data
-  const event = currentEvent || {
-    id: id || '1',
-    title: 'Loading...',
-    date: '',
-    time: '',
-    venue: '',
-    location: '',
-    image: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
-    category: 'Music',
-    price: 0,
-    rating: 0,
-    description: '',
-    capacity: 0,
-    availableSeats: 0,
-    status: 'approved' as const,
-    organizer_name: 'Loading...',
-    organizer_avatar: ''
-  };
+  useEffect(() => {
+    const loadEvent = async () => {
+      if (id) {
+        const data = await fetchEventById(id);
+        setEventDetails(data);
+        setLoading(false);
+      }
+    };
+    loadEvent();
+  }, [id]);
 
+  if (loading || !eventDetails) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
+      </div>
+    );
+  }
 
-  const extras = [
-    {
-      id: 'popcorn-cola',
-      name: 'Popcorn & Cola',
-      description: 'Salt medium',
-      price: 10,
-      image: '🍿',
-    },
-    {
-      id: 'snacks-drink',
-      name: 'Popcorn & Chips',  
-      description: 'Cheese medium',
-      price: 12,
-      image: '🥤',
-    },
-    {
-      id: 'premium-package',
-      name: 'Premium Package',
-      description: 'VIP experience',
-      price: 25,
-      image: '🎁',
-    },
-  ];
+  const event = eventDetails;
+  const extras = event.extras || [];
+  const seats = event.seats || [];
 
   const relatedEvents = [
     {
@@ -87,41 +65,24 @@ const EventDetailPage: React.FC = () => {
     },
   ];
 
-  // Generate seating map
-  const generateSeatingMap = () => {
-    const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-    const seatsPerRow = 12;
-    const seats = [];
-    
-    for (let row of rows) {
-      for (let i = 1; i <= seatsPerRow; i++) {
-        const seatId = `${row}${i}`;
-        const isReserved = Math.random() < 0.3; // 30% chance of being reserved
-        const isSelected = selectedSeats.includes(seatId);
-        seats.push({
-          id: seatId,
-          row: row,
-          number: i,
-          isReserved,
-          isSelected,
-          isVIP: row <= 'B', // First two rows are VIP
-        });
-      }
-    }
-    return seats;
-  };
+  // Create seat lookup
+  const seatsByLabel = React.useMemo(() => {
+    const map: { [key: string]: any } = {};
+    seats.forEach((s: any) => {
+      map[s.seat_label] = s;
+    });
+    return map;
+  }, [seats]);
 
-  const seats = generateSeatingMap();
-
-  const handleSeatClick = (seatId: string) => {
-    const seat = seats.find(s => s.id === seatId);
-    if (seat?.isReserved) return;
+  const handleSeatClick = (seatLabel: string) => {
+    const seat = seatsByLabel[seatLabel];
+    if (seat?.is_reserved) return;
 
     setSelectedSeats(prev => {
-      if (prev.includes(seatId)) {
-        return prev.filter(id => id !== seatId);
+      if (prev.includes(seatLabel)) {
+        return prev.filter(label => label !== seatLabel);
       } else if (prev.length < ticketQuantity) {
-        return [...prev, seatId];
+        return [...prev, seatLabel];
       }
       return prev;
     });
@@ -135,12 +96,20 @@ const EventDetailPage: React.FC = () => {
   };
 
   const totalExtrasPrice = Object.entries(selectedExtras).reduce(
-    (total, [extraId, quantity]) => {
-      const extra = extras.find(e => e.id === extraId);
-      return total + (extra ? extra.price * quantity : 0);
+    (total, [extraName, quantity]) => {
+      const extra = extras.find((e: any) => e.name === extraName);
+      return total + (extra ? Number(extra.price) * quantity : 0);
     },
     0
   );
+
+  const selectedExtrasList = Object.entries(selectedExtras)
+    .filter(([_, q]) => q > 0)
+    .map(([name, q]) => ({
+      name,
+      quantity: q,
+      price: extras.find((e: any) => e.name === name)?.price || 0
+    }));
 
   const totalPrice = (event.price * ticketQuantity) + totalExtrasPrice;
 
@@ -259,108 +228,90 @@ const EventDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Seating Map */}
-            <div className="bg-white rounded-3xl p-8 shadow-lg">
-              <h3 className="text-xl font-bold text-gray-800 mb-6">Select Your Seats</h3>
-              
-              {/* Stage */}
-              <div className="mb-8">
-                <div className="w-full h-12 bg-gradient-to-r from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center text-white font-semibold">
-                  STAGE
-                </div>
-              </div>
-
-              {/* Seating Grid */}
-              <div className="space-y-3 mb-6">
-                {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((row) => (
-                  <div key={row} className="flex items-center space-x-2">
-                    <span className="w-6 text-center font-medium text-gray-600">{row}</span>
-                    <div className="flex space-x-1">
-                      {Array.from({ length: 12 }, (_, i) => {
-                        const seatId = `${row}${i + 1}`;
-                        const seat = seats.find(s => s.id === seatId);
-                        return (
-                          <button
-                            key={seatId}
-                            onClick={() => handleSeatClick(seatId)}
-                            disabled={seat?.isReserved}
-                            className={`
-                              w-8 h-8 rounded-lg text-xs font-medium transition-all
-                              ${seat?.isReserved 
-                                ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                : seat?.isSelected
-                                ? 'bg-emerald-500 text-white shadow-lg'
-                                : seat?.isVIP
-                                ? 'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                                : 'bg-gray-100 text-gray-600 hover:bg-emerald-100 hover:text-emerald-700'
-                              }
-                            `}
-                          >
-                            {i + 1}
-                          </button>
-                        );
-                      })}
-                    </div>
+            {event.has_assigned_seats && (
+              <div className="bg-white rounded-3xl p-8 shadow-lg">
+                <h3 className="text-xl font-bold text-gray-800 mb-6">Select Your Seats</h3>
+                
+                <div className="mb-8">
+                  <div className="w-full h-12 bg-gradient-to-r from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center text-white font-semibold">
+                    STAGE
                   </div>
-                ))}
-              </div>
+                </div>
 
-              {/* Legend */}
-              <div className="flex items-center space-x-6 text-sm">
-                <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 bg-gray-100 rounded"></div>
-                  <span className="text-gray-600">Available</span>
+                <div className="grid grid-cols-10 gap-2 mb-8 justify-items-center">
+                  {seats.map((seat: any) => (
+                    <button
+                      key={seat.id}
+                      onClick={() => handleSeatClick(seat.seat_label)}
+                      disabled={seat.is_reserved}
+                      className={`
+                        w-10 h-10 rounded-xl text-xs font-bold transition-all
+                        ${seat.is_reserved 
+                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : selectedSeats.includes(seat.seat_label)
+                          ? 'bg-emerald-500 text-white shadow-lg'
+                          : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-100'
+                        }
+                      `}
+                    >
+                      {seat.seat_label}
+                    </button>
+                  ))}
                 </div>
-                <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 bg-emerald-500 rounded"></div>
-                  <span className="text-gray-600">Selected</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 bg-gray-200 rounded"></div>
-                  <span className="text-gray-600">Reserved</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 bg-amber-100 rounded"></div>
-                  <span className="text-gray-600">VIP</span>
+
+                <div className="flex items-center space-x-6 text-sm">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 bg-emerald-50 border border-emerald-100 rounded"></div>
+                    <span className="text-gray-600">Available</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 bg-emerald-500 rounded"></div>
+                    <span className="text-gray-600">Selected</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 bg-gray-100 rounded"></div>
+                    <span className="text-gray-600">Reserved</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* Extras */}
-            <div className="bg-white rounded-3xl p-8 shadow-lg">
-              <h3 className="text-xl font-bold text-gray-800 mb-6">Add Extras</h3>
-              <div className="grid md:grid-cols-2 gap-6">
-                {extras.map((extra) => (
-                  <div key={extra.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
-                    <div className="flex items-center space-x-4">
-                      <div className="text-4xl">{extra.image}</div>
-                      <div>
-                        <h4 className="font-semibold text-gray-800">{extra.name}</h4>
-                        <p className="text-sm text-gray-600">{extra.description}</p>
-                        <p className="font-bold text-emerald-600">${extra.price}</p>
+            {extras.length > 0 && (
+              <div className="bg-white rounded-3xl p-8 shadow-lg">
+                <h3 className="text-xl font-bold text-gray-800 mb-6">Add Extras</h3>
+                <div className="grid md:grid-cols-2 gap-6">
+                  {extras.map((extra: any) => (
+                    <div key={extra.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
+                      <div className="flex items-center space-x-4">
+                        <div className="text-4xl">{extra.icon || '🥤'}</div>
+                        <div>
+                          <h4 className="font-semibold text-gray-800">{extra.name}</h4>
+                          <p className="text-sm text-gray-600">{extra.description}</p>
+                          <p className="font-bold text-emerald-600">${extra.price}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-3">
+                        <button
+                          onClick={() => handleExtraChange(extra.name, (selectedExtras[extra.name] || 0) - 1)}
+                          className="w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-sm hover:shadow-md transition-shadow"
+                        >
+                          <Minus className="w-4 h-4 text-gray-600" />
+                        </button>
+                        <span className="w-8 text-center font-medium">
+                          {selectedExtras[extra.name] || 0}
+                        </span>
+                        <button
+                          onClick={() => handleExtraChange(extra.name, (selectedExtras[extra.name] || 0) + 1)}
+                          className="w-8 h-8 bg-emerald-500 text-white rounded-full flex items-center justify-center hover:bg-emerald-600 transition-colors"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-3">
-                      <button
-                        onClick={() => handleExtraChange(extra.id, (selectedExtras[extra.id] || 0) - 1)}
-                        className="w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-sm hover:shadow-md transition-shadow"
-                      >
-                        <Minus className="w-4 h-4 text-gray-600" />
-                      </button>
-                      <span className="w-8 text-center font-medium">
-                        {selectedExtras[extra.id] || 0}
-                      </span>
-                      <button
-                        onClick={() => handleExtraChange(extra.id, (selectedExtras[extra.id] || 0) + 1)}
-                        className="w-8 h-8 bg-emerald-500 text-white rounded-full flex items-center justify-center hover:bg-emerald-600 transition-colors"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Related Events */}
             <div className="bg-white rounded-3xl p-8 shadow-lg">
@@ -475,7 +426,7 @@ const EventDetailPage: React.FC = () => {
 
               {/* Buy Button */}
               <Link
-                to={`/checkout/${event.id}?tickets=${ticketQuantity}&seats=${selectedSeats.join(',')}&total=${totalPrice}`}
+                to={`/checkout/${event.id}?tickets=${ticketQuantity}&seats=${selectedSeats.join(',')}&total=${totalPrice}&extras=${encodeURIComponent(JSON.stringify(selectedExtrasList))}`}
                 className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white py-4 rounded-2xl font-semibold text-lg hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg flex items-center justify-center space-x-2"
               >
                 <Ticket className="w-5 h-5" />

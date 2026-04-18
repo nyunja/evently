@@ -13,12 +13,15 @@ export interface Event {
   price: number;
   description: string;
   rating?: number;
+  has_assigned_seats?: boolean;
   capacity?: number;
-  availableSeats?: number;
+  available_seats?: number;
   status: 'pending' | 'approved' | 'rejected';
   organizer_id?: number;
   organizer_name?: string;
   organizer_avatar?: string;
+  extras?: any[];
+  seats?: any[];
 }
 
 interface EventContextType {
@@ -30,6 +33,7 @@ interface EventContextType {
   updateEvent: (id: string, event: Partial<Event>) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
   updateEventStatus: (id: string, status: string) => Promise<void>;
+  fetchEventById: (id: string) => Promise<Event | null>;
   loading: boolean;
   error: string | null;
 }
@@ -114,6 +118,19 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     }
   };
 
+  const fetchEventById = async (id: string) => {
+    try {
+      setLoading(true);
+      const response = await api.get(`/events/${id}`);
+      return response.data;
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message);
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const value = {
     events,
     selectedEvent,
@@ -123,6 +140,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     updateEvent,
     deleteEvent,
     updateEventStatus,
+    fetchEventById,
     loading,
     error,
   };
