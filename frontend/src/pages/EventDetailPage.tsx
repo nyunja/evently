@@ -29,6 +29,19 @@ const EventDetailPage: React.FC = () => {
     loadEvent();
   }, [id]);
 
+  // Derived data — evaluated every render but safely guarded inside useMemo
+  const extras: any[] = eventDetails?.extras || [];
+  const seats: any[] = eventDetails?.seats || [];
+
+  // MUST be above any early return to satisfy Rules of Hooks
+  const seatsByLabel = React.useMemo(() => {
+    const map: { [key: string]: any } = {};
+    seats.forEach((s: any) => {
+      map[s.seat_label] = s;
+    });
+    return map;
+  }, [seats]);
+
   if (loading || !eventDetails) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -38,8 +51,6 @@ const EventDetailPage: React.FC = () => {
   }
 
   const event = eventDetails;
-  const extras = event.extras || [];
-  const seats = event.seats || [];
 
   const relatedEvents = [
     {
@@ -64,15 +75,6 @@ const EventDetailPage: React.FC = () => {
       rating: 4.9,
     },
   ];
-
-  // Create seat lookup
-  const seatsByLabel = React.useMemo(() => {
-    const map: { [key: string]: any } = {};
-    seats.forEach((s: any) => {
-      map[s.seat_label] = s;
-    });
-    return map;
-  }, [seats]);
 
   const handleSeatClick = (seatLabel: string) => {
     const seat = seatsByLabel[seatLabel];

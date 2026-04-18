@@ -25,13 +25,15 @@ const ProfilePage: React.FC = () => {
   const upcomingBookings = (bookings || []).filter(b => {
     const bookingDate = new Date(b.eventDate);
     const now = new Date();
-    return bookingDate >= now;
+    // If date is invalid or in the future, treat as upcoming
+    return isNaN(bookingDate.getTime()) || bookingDate >= now;
   });
 
   const pastBookings = (bookings || []).filter(b => {
     const bookingDate = new Date(b.eventDate);
     const now = new Date();
-    return bookingDate < now;
+    // Only show as past if date is valid AND in the past
+    return !isNaN(bookingDate.getTime()) && bookingDate < now;
   });
 
   const favoriteEvents = events.filter(e => favorites.includes(e.id));
@@ -211,7 +213,7 @@ const ProfilePage: React.FC = () => {
                           </div>
                           <div className="text-right">
                             <p className="font-bold text-emerald-600">${booking.totalPrice}</p>
-                            <p className="text-xs text-gray-500">Seats: {booking.seats.join(', ')}</p>
+                            <p className="text-xs text-gray-500">Seats: {(booking.seats || []).join(', ') || 'General Admission'}</p>
                           </div>
                         </div>
                         

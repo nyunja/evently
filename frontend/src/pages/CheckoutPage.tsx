@@ -104,7 +104,7 @@ const CheckoutPage: React.FC = () => {
                 <QrCode className="w-16 h-16 text-emerald-500" />
               </div>
               <p className="text-sm text-gray-600 mb-2">Booking Reference</p>
-              <p className="font-mono font-bold text-lg">#{bookingResult?.qr_code || 'BK-123456'}</p>
+              <p className="font-mono font-bold text-lg">#{bookingResult?.qrCode || 'BK-123456'}</p>
             </div>
             
             <div className="space-y-4 mb-8">
