@@ -12,6 +12,7 @@ const events = [
     category: 'Music',
     price: 45,
     rating: 4.5,
+    has_assigned_seats: true,
   },
   {
     title: 'Tech Conference 2024',
@@ -88,17 +89,24 @@ const events = [
 ];
 
 async function seed() {
+  const client = await db.pool.connect();
   try {
     console.log('Starting seeding process...');
-
-    // Clear existing events
-    await db.query('DELETE FROM events');
-    console.log('Cleared existing events.');
+    await client.query('BEGIN');
+    
+    // Clear existing tables
+    await client.query('DELETE FROM event_seats');
+    await client.query('DELETE FROM event_extras');
+    await client.query('DELETE FROM bookings');
+    await client.query('DELETE FROM favorites');
+    await client.query('DELETE FROM events');
+    console.log('Cleared existing data.');
 
     for (const event of events) {
-      await db.query(
-        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, status) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      const result = await client.query(
+        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, status, has_assigned_seats, capacity, available_seats) 
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) 
+         RETURNING id`,
         [
           event.title,
           event.description,
@@ -111,15 +119,48 @@ async function seed() {
           event.price,
           event.rating,
           'approved',
+          event.has_assigned_seats || false,
+          100,
+          100
         ]
       );
+      const eventId = result.rows[0].id;
+
+      // Seed extras for this event
+      const eventExtras = [
+        { name: 'Popcorn & Cola', price: 10, icon: '🍿', description: 'Salt medium' },
+        { name: 'VIP Package', price: 25, icon: '🎁', description: 'VIP experience' }
+      ];
+
+      for (const extra of eventExtras) {
+        await client.query(
+          'INSERT INTO event_extras (event_id, name, price, icon, description) VALUES ($1, $2, $3, $4, $5)',
+          [eventId, extra.name, extra.price, extra.icon, extra.description]
+        );
+      }
+
+      // Seed seats if it has assigned seats
+      if (event.has_assigned_seats) {
+        const rows = ['A', 'B', 'C', 'D'];
+        for (const row of rows) {
+          for (let i = 1; i <= 10; i++) {
+            await client.query(
+              'INSERT INTO event_seats (event_id, seat_label, is_reserved) VALUES ($1, $2, $3)',
+              [eventId, `${row}${i}`, false]
+            );
+          }
+        }
+      }
     }
 
+    await client.query('COMMIT');
     console.log(`Successfully seeded ${events.length} events.`);
-    process.exit(0);
   } catch (error) {
+    if (client) await client.query('ROLLBACK');
     console.error('Error seeding data:', error);
-    process.exit(1);
+  } finally {
+    if (client) client.release();
+    process.exit(0);
   }
 }
 
