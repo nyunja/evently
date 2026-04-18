@@ -24,4 +24,5 @@ pool.on('error', (err) => {
 
 export default {
   query: (text: string, params?: any[]) => pool.query(text, params),
+  pool,
 };

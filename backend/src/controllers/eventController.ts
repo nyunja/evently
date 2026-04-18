@@ -24,7 +24,15 @@ export const getEvent = async (req: Request, res: Response, next: NextFunction) 
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
-    res.json(event);
+
+    const extras = await eventModel.getEventExtras(id);
+    const seats = event.has_assigned_seats ? await eventModel.getEventSeats(id) : [];
+
+    res.json({
+      ...event,
+      extras,
+      seats
+    });
   } catch (error) {
     next(error);
   }

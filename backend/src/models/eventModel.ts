@@ -13,9 +13,29 @@ export interface Event {
   price: number;
   rating: number;
   status: 'pending' | 'approved' | 'rejected';
+  has_assigned_seats: boolean;
+  capacity: number;
+  available_seats: number;
   organizer_id?: number;
   organizer_name?: string;
   organizer_avatar?: string;
+}
+
+export interface EventExtra {
+  id: number;
+  event_id: number;
+  name: string;
+  description?: string;
+  price: number;
+  icon?: string;
+}
+
+export interface EventSeat {
+  id: number;
+  event_id: number;
+  seat_label: string;
+  is_reserved: boolean;
+  booking_id?: number;
 }
 
 export const getAllEvents = async (status?: string): Promise<Event[]> => {
@@ -46,6 +66,16 @@ export const getEventById = async (id: number): Promise<Event | null> => {
     [id]
   );
   return result.rows[0] || null;
+};
+
+export const getEventExtras = async (eventId: number): Promise<EventExtra[]> => {
+  const result = await db.query('SELECT * FROM event_extras WHERE event_id = $1', [eventId]);
+  return result.rows;
+};
+
+export const getEventSeats = async (eventId: number): Promise<EventSeat[]> => {
+  const result = await db.query('SELECT * FROM event_seats WHERE event_id = $1', [eventId]);
+  return result.rows;
 };
 
 export const createEvent = async (event: Omit<Event, 'id' | 'status'> & { status?: string }): Promise<Event> => {
