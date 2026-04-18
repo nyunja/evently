@@ -185,91 +185,112 @@ const ProfilePage: React.FC = () => {
                 {/* Upcoming Events */}
                 <div>
                   <h2 className="text-2xl font-bold text-gray-800 mb-6">Upcoming Events</h2>
-                  <div className="grid md:grid-cols-2 gap-6">
-                    {upcomingBookings.map((booking) => (
-                      <div key={booking.id} className="bg-gray-50 rounded-2xl p-6 hover:shadow-lg transition-shadow">
-                        <div className="flex space-x-4 mb-4">
-                          <img
-                            src={booking.image}
-                            alt={booking.eventTitle}
-                            className="w-16 h-16 rounded-2xl object-cover"
-                          />
-                          <div className="flex-1">
-                            <h3 className="font-bold text-gray-800 mb-1">{booking.eventTitle}</h3>
-                            <div className="space-y-1 text-sm text-gray-600">
-                              <div className="flex items-center space-x-1">
-                                <Calendar className="w-3 h-3" />
-                                <span>{booking.eventDate}</span>
+                    {upcomingBookings.length > 0 ? (
+                      <div className="grid md:grid-cols-2 gap-6">
+                        {upcomingBookings.map((booking) => (
+                          <div key={booking.id} className="bg-gray-50 rounded-2xl p-6 hover:shadow-lg transition-shadow">
+                            <div className="flex space-x-4 mb-4">
+                              <img
+                                src={booking.image}
+                                alt={booking.eventTitle}
+                                className="w-16 h-16 rounded-2xl object-cover"
+                              />
+                              <div className="flex-1">
+                                <h3 className="font-bold text-gray-800 mb-1">{booking.eventTitle}</h3>
+                                <div className="space-y-1 text-sm text-gray-600">
+                                  <div className="flex items-center space-x-1">
+                                    <Calendar className="w-3 h-3" />
+                                    <span>{booking.eventDate}</span>
+                                  </div>
+                                  <div className="flex items-center space-x-1">
+                                    <Clock className="w-3 h-3" />
+                                    <span>{booking.eventTime}</span>
+                                  </div>
+                                  <div className="flex items-center space-x-1">
+                                    <MapPin className="w-3 h-3" />
+                                    <span>{booking.venue}</span>
+                                  </div>
+                                </div>
                               </div>
-                              <div className="flex items-center space-x-1">
-                                <Clock className="w-3 h-3" />
-                                <span>{booking.eventTime}</span>
+                              <div className="text-right">
+                                <p className="font-bold text-emerald-600">${booking.totalPrice}</p>
+                                <p className="text-xs text-gray-500">Seats: {(booking.seats || []).join(', ') || 'General Admission'}</p>
                               </div>
-                              <div className="flex items-center space-x-1">
-                                <MapPin className="w-3 h-3" />
-                                <span>{booking.venue}</span>
+                            </div>
+                            
+                            <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+                              <div className="flex items-center space-x-2">
+                                <QrCode className="w-5 h-5 text-gray-400" />
+                                <span className="text-sm text-gray-600">#{booking.qrCode}</span>
+                              </div>
+                              <div className="flex space-x-2">
+                                <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow">
+                                  <Download className="w-4 h-4 text-gray-600" />
+                                </button>
+                                <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow">
+                                  <Share2 className="w-4 h-4 text-gray-600" />
+                                </button>
                               </div>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <p className="font-bold text-emerald-600">${booking.totalPrice}</p>
-                            <p className="text-xs text-gray-500">Seats: {(booking.seats || []).join(', ') || 'General Admission'}</p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center justify-between pt-4 border-t border-gray-200">
-                          <div className="flex items-center space-x-2">
-                            <QrCode className="w-5 h-5 text-gray-400" />
-                            <span className="text-sm text-gray-600">#{booking.qrCode}</span>
-                          </div>
-                          <div className="flex space-x-2">
-                            <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow">
-                              <Download className="w-4 h-4 text-gray-600" />
-                            </button>
-                            <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow">
-                              <Share2 className="w-4 h-4 text-gray-600" />
-                            </button>
-                          </div>
-                        </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    ) : (
+                      <div className="bg-gray-50 rounded-2xl p-12 text-center">
+                        <Ticket className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                        <h3 className="text-lg font-semibold text-gray-700 mb-2">No Upcoming Tickets</h3>
+                        <p className="text-gray-500 mb-6">You haven't booked any events yet.</p>
+                        <Link 
+                          to="/events" 
+                          className="inline-flex items-center space-x-2 text-emerald-600 font-semibold hover:text-emerald-700 transition-colors"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Browse Events</span>
+                        </Link>
+                      </div>
+                    )}
                 </div>
 
                 {/* Past Events */}
                 <div>
                   <h2 className="text-2xl font-bold text-gray-800 mb-6">Past Events</h2>
-                  <div className="grid md:grid-cols-2 gap-6">
-                    {pastBookings.map((booking) => (
-                      <div key={booking.id} className="bg-gray-50 rounded-2xl p-6 opacity-75">
-                        <div className="flex space-x-4 mb-4">
-                          <img
-                            src={booking.image}
-                            alt={booking.eventTitle}
-                            className="w-16 h-16 rounded-2xl object-cover grayscale"
-                          />
-                          <div className="flex-1">
-                            <h3 className="font-bold text-gray-800 mb-1">{booking.eventTitle}</h3>
-                            <div className="space-y-1 text-sm text-gray-600">
-                              <div className="flex items-center space-x-1">
-                                <Calendar className="w-3 h-3" />
-                                <span>{booking.eventDate}</span>
-                              </div>
-                              <div className="flex items-center space-x-1">
-                                <MapPin className="w-3 h-3" />
-                                <span>{booking.venue}</span>
+                  {pastBookings.length > 0 ? (
+                    <div className="grid md:grid-cols-2 gap-6">
+                      {pastBookings.map((booking) => (
+                        <div key={booking.id} className="bg-gray-50 rounded-2xl p-6 opacity-75">
+                          <div className="flex space-x-4 mb-4">
+                            <img
+                              src={booking.image}
+                              alt={booking.eventTitle}
+                              className="w-16 h-16 rounded-2xl object-cover grayscale"
+                            />
+                            <div className="flex-1">
+                              <h3 className="font-bold text-gray-800 mb-1">{booking.eventTitle}</h3>
+                              <div className="space-y-1 text-sm text-gray-600">
+                                <div className="flex items-center space-x-1">
+                                  <Calendar className="w-3 h-3" />
+                                  <span>{booking.eventDate}</span>
+                                </div>
+                                <div className="flex items-center space-x-1">
+                                  <MapPin className="w-3 h-3" />
+                                  <span>{booking.venue}</span>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                          <div className="text-right">
-                            <span className="inline-block px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">
-                              Attended
-                            </span>
+                            <div className="text-right">
+                              <span className="inline-block px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">
+                                Attended
+                              </span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bg-gray-50/50 rounded-2xl p-8 text-center border-2 border-dashed border-gray-200">
+                      <p className="text-gray-500">No past events found in your history.</p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -278,37 +299,51 @@ const ProfilePage: React.FC = () => {
             {activeTab === 'favorites' && (
               <div>
                 <h2 className="text-2xl font-bold text-gray-800 mb-6">Your Favorites</h2>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {favoriteEvents.map((event) => (
-                    <Link
-                      key={event.id}
-                      to={`/events/${event.id}`}
-                      className="group bg-gray-50 rounded-2xl overflow-hidden hover:shadow-lg transition-all"
-                    >
-                      <img
-                        src={event.image}
-                        alt={event.title}
-                        className="w-full h-40 object-cover group-hover:scale-105 transition-transform"
-                      />
-                      <div className="p-4">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">
-                            {event.category}
-                          </span>
-                          <div className="flex items-center space-x-1">
-                            <Star className="w-3 h-3 text-yellow-500 fill-current" />
-                            <span className="text-xs text-gray-600">{event.rating}</span>
+                {favoriteEvents.length > 0 ? (
+                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {favoriteEvents.map((event) => (
+                      <Link
+                        key={event.id}
+                        to={`/events/${event.id}`}
+                        className="group bg-gray-50 rounded-2xl overflow-hidden hover:shadow-lg transition-all"
+                      >
+                        <img
+                          src={event.image}
+                          alt={event.title}
+                          className="w-full h-40 object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <div className="p-4">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">
+                              {event.category}
+                            </span>
+                            <div className="flex items-center space-x-1">
+                              <Star className="w-3 h-3 text-yellow-500 fill-current" />
+                              <span className="text-xs text-gray-600">{event.rating}</span>
+                            </div>
+                          </div>
+                          <h3 className="font-semibold text-gray-800 mb-2">{event.title}</h3>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm text-gray-600">{event.date}</span>
+                            <span className="font-bold text-emerald-600">${event.price}</span>
                           </div>
                         </div>
-                        <h3 className="font-semibold text-gray-800 mb-2">{event.title}</h3>
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm text-gray-600">{event.date}</span>
-                          <span className="font-bold text-emerald-600">${event.price}</span>
-                        </div>
-                      </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-gray-50 rounded-2xl p-12 text-center">
+                    <Heart className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-gray-700 mb-2">Your Favorites is Empty</h3>
+                    <p className="text-gray-500 mb-6">Start exploring events and save the ones you love!</p>
+                    <Link 
+                      to="/events" 
+                      className="inline-flex items-center border-2 border-emerald-500 text-emerald-600 px-6 py-2 rounded-xl font-semibold hover:bg-emerald-500 hover:text-white transition-all"
+                    >
+                      Explore Events
                     </Link>
-                  ))}
-                </div>
+                  </div>
+                )}
               </div>
             )}
 
