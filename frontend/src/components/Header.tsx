@@ -15,9 +15,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   useEffect(() => {
     if (debouncedQuery.trim()) {
       navigate(`/events?search=${encodeURIComponent(debouncedQuery.trim())}`);
-    } else if (searchQuery === '') {
-      // If the query was cleared, navigate to events without search
-      navigate('/events');
     }
   }, [debouncedQuery, navigate]);
 
