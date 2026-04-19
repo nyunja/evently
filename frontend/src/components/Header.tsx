@@ -1,13 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Menu, Bell, QrCode } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useDebounce } from '../hooks/useDebounce';
 
 interface HeaderProps {
   onMenuClick: () => void;
 }
 
+const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedQuery = useDebounce(searchQuery, 500);
+
+  useEffect(() => {
+    if (debouncedQuery.trim()) {
+      navigate(`/events?search=${encodeURIComponent(debouncedQuery.trim())}`);
+    } else if (searchQuery === '') {
+      // If the query was cleared, navigate to events without search
+      navigate('/events');
+    }
+  }, [debouncedQuery, navigate]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

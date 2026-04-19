@@ -20,8 +20,8 @@ const EventsPage: React.FC = () => {
     const searchParam = params.get('search');
     const categoryParam = params.get('category');
     
-    if (searchParam) setSearchTerm(searchParam);
-    if (categoryParam) setSelectedCategory(categoryParam);
+    setSearchTerm(searchParam || '');
+    setSelectedCategory(categoryParam || 'all');
   }, [location.search]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newEvent, setNewEvent] = useState({
