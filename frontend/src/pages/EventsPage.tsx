@@ -1,69 +1,77 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDebounce } from '../hooks/useDebounce';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { Search, Filter, Calendar, MapPin, Star, Heart, Plus, XCircle, Trash2 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useEvents } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
 
+const PRICE_RANGES: Record<string, { price_min?: number; price_max?: number }> = {
+  'all':     {},
+  '0-25':    { price_min: 0,   price_max: 25 },
+  '25-50':   { price_min: 25,  price_max: 50 },
+  '50-100':  { price_min: 50,  price_max: 100 },
+  '100+':    { price_min: 100 },
+};
+
 const EventsPage: React.FC = () => {
-  const { events, addEvent } = useEvents();
+  const { addEvent, fetchFilteredEvents, pagedEvents, nextCursor, hasMore, isFetchingMore } = useEvents();
   const { user, favorites, toggleFavorite } = useUser();
   const location = useLocation();
+
+  // Filter & sort state
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('date-desc');
 
+  // Infinite scroll sentinel ref
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // Sync search/category from URL params (driven by Header search)
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const searchParam = params.get('search');
-    const categoryParam = params.get('category');
-    
-    setSearchTerm(searchParam || '');
-    setSelectedCategory(categoryParam || 'all');
+    setSearchTerm(params.get('search') || '');
+    setSelectedCategory(params.get('category') || 'all');
   }, [location.search]);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newEvent, setNewEvent] = useState({
-    title: '',
-    date: '',
-    time: '',
-    venue: '',
-    location: '',
-    category: '',
-    price: '',
-    description: '',
-    capacity: '100',
-    image: '',
-    has_assigned_seats: false,
-    extras: [] as { name: string; price: string; description: string }[],
-  });
 
-  const categories = ['all', 'music', 'theater', 'sports', 'comedy', 'conference', 'festival'];
-  const priceRanges = [
-    { value: 'all', label: 'All Prices' },
-    { value: '0-25', label: 'Under $25' },
-    { value: '25-50', label: '$25 - $50' },
-    { value: '50-100', label: '$50 - $100' },
-    { value: '100+', label: '$100+' },
-  ];
+  // Build filter params and fetch page 1 whenever any filter changes
+  const buildParams = useCallback(() => {
+    const priceParams = PRICE_RANGES[priceRange] || {};
+    return {
+      search:      debouncedSearchTerm || undefined,
+      category:    selectedCategory !== 'all' ? selectedCategory : undefined,
+      date_filter: dateFilter !== 'all' ? dateFilter : undefined,
+      sort_by:     sortBy,
+      ...priceParams,
+    };
+  }, [debouncedSearchTerm, selectedCategory, priceRange, dateFilter, sortBy]);
 
+  useEffect(() => {
+    fetchFilteredEvents(buildParams(), false);
+  }, [buildParams]);
 
-  const filteredEvents = events.filter(event => {
-    const matchesSearch = event.title.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-                         event.venue.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-                         event.location.toLowerCase().includes(debouncedSearchTerm.toLowerCase());
-    
-    const matchesCategory = selectedCategory === 'all' || event.category.toLowerCase() === selectedCategory.toLowerCase();
-    
-    const matchesPrice = priceRange === 'all' || 
-      (priceRange === '0-25' && event.price < 25) ||
-      (priceRange === '25-50' && event.price >= 25 && event.price < 50) ||
-      (priceRange === '50-100' && event.price >= 50 && event.price < 100) ||
-      (priceRange === '100+' && event.price >= 100);
+  // Load next page via infinite scroll
+  const loadMore = useCallback(() => {
+    if (nextCursor && hasMore && !isFetchingMore) {
+      fetchFilteredEvents({ ...buildParams(), cursor: nextCursor }, true);
+    }
+  }, [nextCursor, hasMore, isFetchingMore, buildParams]);
 
-    return matchesSearch && matchesCategory && matchesPrice;
-  });
+  useInfiniteScroll(sentinelRef, loadMore, hasMore, isFetchingMore);
+
+  const hasActiveFilters = selectedCategory !== 'all' || priceRange !== 'all'
+    || dateFilter !== 'all' || sortBy !== 'date-desc' || searchTerm !== '';
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setSelectedCategory('all');
+    setPriceRange('all');
+    setDateFilter('all');
+    setSortBy('date-desc');
+  };
 
   const handleCreateEvent = async () => {
     try {
@@ -141,31 +149,31 @@ const EventsPage: React.FC = () => {
               className="w-full pl-10 pr-4 py-3 bg-gray-50 rounded-xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
             />
           </div>
-          
+
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="px-4 py-3 bg-gray-50 rounded-xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
           >
-            {categories.map(category => (
-              <option key={category} value={category}>
-                {category === 'all' ? 'All Categories' : category.charAt(0).toUpperCase() + category.slice(1)}
+            {['all', 'music', 'theater', 'sports', 'comedy', 'conference', 'festival'].map(cat => (
+              <option key={cat} value={cat}>
+                {cat === 'all' ? 'All Categories' : cat.charAt(0).toUpperCase() + cat.slice(1)}
               </option>
             ))}
           </select>
-          
+
           <select
             value={priceRange}
             onChange={(e) => setPriceRange(e.target.value)}
             className="px-4 py-3 bg-gray-50 rounded-xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
           >
-            {priceRanges.map(range => (
-              <option key={range.value} value={range.value}>
-                {range.label}
-              </option>
-            ))}
+            <option value="all">All Prices</option>
+            <option value="0-25">Under $25</option>
+            <option value="25-50">$25 – $50</option>
+            <option value="50-100">$50 – $100</option>
+            <option value="100+">$100+</option>
           </select>
-          
+
           <select
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
@@ -182,23 +190,36 @@ const EventsPage: React.FC = () => {
 
       {/* Results Header */}
       <div className="flex items-center justify-between">
-        <p className="text-gray-600">
-          Found {filteredEvents.length} events
-          {searchTerm && ` for "${searchTerm}"`}
-        </p>
-        <div className="flex items-center space-x-4">
-          <select className="px-3 py-2 bg-white rounded-lg border border-gray-200 text-sm">
-            <option>Sort by Date</option>
-            <option>Sort by Price</option>
-            <option>Sort by Rating</option>
-            <option>Sort by Distance</option>
-          </select>
+        <div className="flex items-center gap-3">
+          <p className="text-gray-600">
+            {pagedEvents.length > 0 ? `Showing ${pagedEvents.length} events` : 'No events found'}
+            {searchTerm && ` for "${searchTerm}"`}
+          </p>
+          {hasActiveFilters && (
+            <button
+              onClick={clearFilters}
+              className="flex items-center gap-1 px-3 py-1 bg-emerald-50 text-emerald-700 text-sm rounded-full hover:bg-emerald-100 transition-colors font-medium"
+            >
+              <XCircle className="w-3.5 h-3.5" /> Clear Filters
+            </button>
+          )}
         </div>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-3 py-2 bg-white rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+        >
+          <option value="date-desc">Date: Newest First</option>
+          <option value="date-asc">Date: Oldest First</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="rating-desc">Rating: Highest First</option>
+        </select>
       </div>
 
       {/* Events Grid */}
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredEvents.map((event) => (
+        {pagedEvents.map((event) => (
           <div
             key={event.id}
             className="bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 group"
@@ -279,29 +300,38 @@ const EventsPage: React.FC = () => {
         ))}
       </div>
 
+      {/* Infinite scroll sentinel + bottom feedback */}
+      <div ref={sentinelRef} className="py-4 flex justify-center">
+        {isFetchingMore && (
+          <div className="flex items-center gap-3 text-gray-500">
+            <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            <span className="text-sm">Loading more events...</span>
+          </div>
+        )}
+        {!hasMore && pagedEvents.length > 0 && !isFetchingMore && (
+          <p className="text-sm text-gray-400">You've seen all events</p>
+        )}
+      </div>
+
       {/* No Results */}
-      {filteredEvents.length === 0 && (
+      {pagedEvents.length === 0 && !isFetchingMore && (
         <div className="text-center py-12">
           <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <Calendar className="w-12 h-12 text-gray-400" />
           </div>
           <h3 className="text-xl font-semibold text-gray-800 mb-2">No events found</h3>
           <p className="text-gray-600 mb-4">Try adjusting your search criteria or filters</p>
-          <button
-            onClick={() => {
-              setSearchTerm('');
-              setSelectedCategory('all');
-              setPriceRange('all');
-              setDateFilter('all');
-            }}
-            className="px-6 py-3 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors"
-          >
-            Clear Filters
-          </button>
+          {hasActiveFilters && (
+            <button
+              onClick={clearFilters}
+              className="px-6 py-3 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors"
+            >
+              Clear Filters
+            </button>
+          )}
         </div>
       )}
-      {/* Events Grid ... */}
-      
+
       {/* Create Event Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
