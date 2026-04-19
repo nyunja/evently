@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Menu, Bell, QrCode } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce';
 
 interface HeaderProps {
@@ -9,9 +9,18 @@ interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 500);
 
+  // Clear search whenever the user navigates away from /events
+  useEffect(() => {
+    if (!location.pathname.startsWith('/events')) {
+      setSearchQuery('');
+    }
+  }, [location.pathname]);
+
+  // Navigate to events with search when the debounced query changes
   useEffect(() => {
     if (debouncedQuery.trim()) {
       navigate(`/events?search=${encodeURIComponent(debouncedQuery.trim())}`);
