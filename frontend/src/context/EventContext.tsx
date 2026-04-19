@@ -29,6 +29,11 @@ interface EventContextType {
   selectedEvent: Event | null;
   setSelectedEvent: (event: Event | null) => void;
   fetchEvents: (status?: string) => Promise<void>;
+  fetchFilteredEvents: (params: FilterParams, append?: boolean) => Promise<void>;
+  pagedEvents: Event[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  isFetchingMore: boolean;
   addEvent: (event: Omit<Event, 'id' | 'status'>) => Promise<void>;
   updateEvent: (id: string, event: Partial<Event>) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
@@ -52,8 +57,23 @@ interface EventProviderProps {
   children: ReactNode;
 }
 
+export interface FilterParams {
+  search?: string;
+  category?: string;
+  price_min?: number;
+  price_max?: number;
+  date_filter?: string;
+  sort_by?: string;
+  cursor?: string;
+  limit?: number;
+}
+
 export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const [events, setEvents] = useState<Event[]>([]);
+  const [pagedEvents, setPagedEvents] = useState<Event[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
@@ -67,6 +87,21 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       setError(err.response?.data?.error || err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchFilteredEvents = async (params: FilterParams, append = false) => {
+    try {
+      setIsFetchingMore(true);
+      const response = await api.get('/events', { params: { limit: 9, ...params } });
+      const { events: newEvents, nextCursor: nc, hasMore: hm } = response.data;
+      setPagedEvents(prev => append ? [...prev, ...newEvents] : newEvents);
+      setNextCursor(nc);
+      setHasMore(hm);
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setIsFetchingMore(false);
     }
   };
 
@@ -136,6 +171,11 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     selectedEvent,
     setSelectedEvent,
     fetchEvents,
+    fetchFilteredEvents,
+    pagedEvents,
+    nextCursor,
+    hasMore,
+    isFetchingMore,
     addEvent,
     updateEvent,
     deleteEvent,
