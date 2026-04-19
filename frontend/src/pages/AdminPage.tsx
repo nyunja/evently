@@ -26,8 +26,10 @@ const AdminPage: React.FC = () => {
     category: '',
     price: '',
     description: '',
-    capacity: '',
+    capacity: '100',
     image: '',
+    has_assigned_seats: false,
+    extras: [] as { name: string; price: string; description: string }[],
   });
 
   const tabs = [
@@ -66,13 +68,14 @@ const AdminPage: React.FC = () => {
       const eventData = {
         ...newEvent,
         price: parseFloat(newEvent.price) || 0,
-        capacity: parseInt(newEvent.capacity) || 0,
-        availableSeats: parseInt(newEvent.capacity) || 0,
+        capacity: parseInt(newEvent.capacity) || 100,
+        available_seats: parseInt(newEvent.capacity) || 100,
         rating: 0,
         image: newEvent.image || 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
+        extras: newEvent.extras.map(e => ({ ...e, price: parseFloat(e.price) || 0 }))
       };
       
-      await addEvent(eventData);
+      await addEvent(eventData as any);
       setNewEvent({
         title: '',
         date: '',
@@ -82,13 +85,28 @@ const AdminPage: React.FC = () => {
         category: '',
         price: '',
         description: '',
-        capacity: '',
+        capacity: '100',
         image: '',
+        has_assigned_seats: false,
+        extras: [],
       });
       setShowAddEvent(false);
     } catch (err) {
       console.error('Failed to add event:', err);
     }
+  };
+
+  const addExtraField = () => {
+    setNewEvent({
+      ...newEvent,
+      extras: [...newEvent.extras, { name: '', price: '', description: '' }]
+    });
+  };
+
+  const updateExtraField = (index: number, field: string, value: string) => {
+    const updatedExtras = [...newEvent.extras];
+    (updatedExtras[index] as any)[field] = value;
+    setNewEvent({ ...newEvent, extras: updatedExtras });
   };
 
   const handleApprove = async (id: string) => {
@@ -173,51 +191,200 @@ const AdminPage: React.FC = () => {
 
         {/* Modal and Stats grid ... */}
         {showAddEvent && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-3xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-              <h2 className="text-2xl font-bold text-gray-800 mb-6">Create Admin Event</h2>
-              {/* Form fields same as before ... */}
-              <div className="grid md:grid-cols-2 gap-4 mb-6">
-                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Event Title</label>
-                  <input type="text" value={newEvent.title} onChange={(e) => setNewEvent({...newEvent, title: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
-                  <input type="text" value={newEvent.category} onChange={(e) => setNewEvent({...newEvent, category: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
-                  <input type="date" value={newEvent.date} onChange={(e) => setNewEvent({...newEvent, date: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Time</label>
-                  <input type="time" value={newEvent.time} onChange={(e) => setNewEvent({...newEvent, time: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Venue</label>
-                  <input type="text" value={newEvent.venue} onChange={(e) => setNewEvent({...newEvent, venue: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Location</label>
-                  <input type="text" value={newEvent.location} onChange={(e) => setNewEvent({...newEvent, location: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Price ($)</label>
-                  <input type="number" value={newEvent.price} onChange={(e) => setNewEvent({...newEvent, price: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Capacity</label>
-                  <input type="number" value={newEvent.capacity} onChange={(e) => setNewEvent({...newEvent, capacity: e.target.value})} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-                </div>
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-3xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-gray-800">Create New Event</h2>
+                <button onClick={() => setShowAddEvent(false)} className="text-gray-400 hover:text-gray-600">
+                  <XCircle className="w-6 h-6" />
+                </button>
               </div>
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
-                <textarea value={newEvent.description} onChange={(e) => setNewEvent({...newEvent, description: e.target.value})} rows={3} className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all" />
-              </div>
-              <div className="flex space-x-4">
-                <button onClick={() => setShowAddEvent(false)} className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-2xl font-semibold hover:bg-gray-200 transition-colors">Cancel</button>
-                <button onClick={handleAddEvent} className="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-2xl font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all">Create Approved</button>
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                    <input
+                      type="text"
+                      value={newEvent.title}
+                      onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                      placeholder="Event title"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                    <select
+                      value={newEvent.category}
+                      onChange={(e) => setNewEvent({ ...newEvent, category: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">Select Category</option>
+                      <option value="Music">Music</option>
+                      <option value="Theater">Theater</option>
+                      <option value="Sports">Sports</option>
+                      <option value="Comedy">Comedy</option>
+                      <option value="Conference">Conference</option>
+                      <option value="Festival">Festival</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                    <input
+                      type="date"
+                      value={newEvent.date}
+                      onChange={(e) => setNewEvent({ ...newEvent, date: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Time</label>
+                    <input
+                      type="time"
+                      value={newEvent.time}
+                      onChange={(e) => setNewEvent({ ...newEvent, time: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Venue</label>
+                    <input
+                      type="text"
+                      value={newEvent.venue}
+                      onChange={(e) => setNewEvent({ ...newEvent, venue: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                      placeholder="e.g. Madison Square Garden"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                    <input
+                      type="text"
+                      value={newEvent.location}
+                      onChange={(e) => setNewEvent({ ...newEvent, location: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                      placeholder="e.g. New York, NY"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Ticket Price ($)</label>
+                    <input
+                      type="number"
+                      value={newEvent.price}
+                      onChange={(e) => setNewEvent({ ...newEvent, price: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                      placeholder="0 for free"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Total Capacity</label>
+                    <input
+                      type="number"
+                      value={newEvent.capacity}
+                      onChange={(e) => setNewEvent({ ...newEvent, capacity: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
+                  <input
+                    type="text"
+                    value={newEvent.image}
+                    onChange={(e) => setNewEvent({ ...newEvent, image: e.target.value })}
+                    className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500"
+                    placeholder="https://images.unsplash.com/..."
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <textarea
+                    value={newEvent.description}
+                    onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
+                    className="w-full px-4 py-2 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500 h-24"
+                    placeholder="Describe your event..."
+                  />
+                </div>
+
+                <div className="flex items-center space-x-2 p-3 bg-gray-50 rounded-2xl">
+                  <input
+                    type="checkbox"
+                    id="hasSeats"
+                    checked={newEvent.has_assigned_seats}
+                    onChange={(e) => setNewEvent({ ...newEvent, has_assigned_seats: e.target.checked })}
+                    className="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500"
+                  />
+                  <label htmlFor="hasSeats" className="text-sm font-medium text-gray-700">
+                    Enable Assigned Seating (Auto-generates seats based on capacity)
+                  </label>
+                </div>
+
+                <div className="border-t border-gray-100 pt-6">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="font-semibold text-gray-800">Event Extras</h3>
+                    <button
+                      onClick={addExtraField}
+                      className="text-sm text-emerald-600 font-medium flex items-center hover:text-emerald-700"
+                    >
+                      <Plus className="w-4 h-4 mr-1" /> Add Extra
+                    </button>
+                  </div>
+                  <div className="space-y-4">
+                    {newEvent.extras.map((extra, idx) => (
+                      <div key={idx} className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-gray-50 rounded-2xl relative">
+                        <input
+                          type="text"
+                          placeholder="Name (e.g. VIP Lounge)"
+                          value={extra.name}
+                          onChange={(e) => updateExtraField(idx, 'name', e.target.value)}
+                          className="px-3 py-2 bg-white border border-gray-100 rounded-xl text-sm"
+                        />
+                        <input
+                          type="number"
+                          placeholder="Price ($)"
+                          value={extra.price}
+                          onChange={(e) => updateExtraField(idx, 'price', e.target.value)}
+                          className="px-3 py-2 bg-white border border-gray-100 rounded-xl text-sm"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Description"
+                          value={extra.description}
+                          onChange={(e) => updateExtraField(idx, 'description', e.target.value)}
+                          className="px-3 py-2 bg-white border border-gray-100 rounded-xl text-sm"
+                        />
+                        <button 
+                          onClick={() => {
+                            const updated = newEvent.extras.filter((_, i) => i !== idx);
+                            setNewEvent({...newEvent, extras: updated});
+                          }}
+                          className="absolute -top-2 -right-2 bg-white rounded-full shadow-md p-1 text-red-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                    {newEvent.extras.length === 0 && (
+                      <p className="text-sm text-gray-400 text-center italic">No extras added yet.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex space-x-4 pt-4">
+                  <button
+                    onClick={() => setShowAddEvent(false)}
+                    className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-2xl font-bold hover:bg-gray-200 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleAddEvent}
+                    className="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-2xl font-bold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg"
+                  >
+                    Create Event
+                  </button>
+                </div>
               </div>
             </div>
           </div>
