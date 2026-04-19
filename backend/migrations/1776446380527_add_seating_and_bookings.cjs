@@ -1,12 +1,5 @@
 
 exports.up = (pgm) => {
-  // Update events table
-  pgm.addColumns('events', {
-    has_assigned_seats: { type: 'boolean', default: false, notNull: true },
-    capacity: { type: 'integer', default: 100, notNull: true },
-    available_seats: { type: 'integer', default: 100, notNull: true },
-  });
-
   // Create event_extras table
   pgm.createTable('event_extras', {
     id: 'id',
@@ -87,5 +80,4 @@ exports.down = (pgm) => {
   pgm.dropTable('event_seats');
   pgm.dropTable('bookings');
   pgm.dropTable('event_extras');
-  pgm.dropColumns('events', ['has_assigned_seats', 'capacity', 'available_seats']);
 };

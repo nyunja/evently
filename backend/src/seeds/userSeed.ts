@@ -9,31 +9,49 @@ async function seed() {
 
     // Seed Admin
     const admin = await db.query(
-      `INSERT INTO users (name, email, password, role, balance, avatar) 
-       VALUES ($1, $2, $3, $4, $5, $6) 
+      `INSERT INTO users (name, email, password, role, balance, avatar, notification_settings) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7) 
        ON CONFLICT (email) DO UPDATE SET 
          password = EXCLUDED.password,
          role = EXCLUDED.role,
          name = EXCLUDED.name,
          balance = EXCLUDED.balance,
-         avatar = EXCLUDED.avatar
+         avatar = EXCLUDED.avatar,
+         notification_settings = EXCLUDED.notification_settings
        RETURNING id`,
-      ['Admin User', 'admin@evently.com', hashedPassword, 'admin', 500.00, 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg']
+      [
+        'Admin User', 
+        'admin@evently.com', 
+        hashedPassword, 
+        'admin', 
+        500.00, 
+        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg',
+        JSON.stringify({ eventReminders: true, newEvents: true, priceDrops: true, bookingConfirmations: true })
+      ]
     );
     const adminId = admin.rows[0].id;
     console.log('Admin user seeded.');
 
     // Seed Regular User
     const user = await db.query(
-      `INSERT INTO users (name, email, password, role, balance, avatar) 
-       VALUES ($1, $2, $3, $4, $5, $6) 
+      `INSERT INTO users (name, email, password, role, balance, avatar, notification_settings) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7) 
        ON CONFLICT (email) DO UPDATE SET 
          password = EXCLUDED.password,
          name = EXCLUDED.name,
          balance = EXCLUDED.balance,
-         avatar = EXCLUDED.avatar
+         avatar = EXCLUDED.avatar,
+         notification_settings = EXCLUDED.notification_settings
        RETURNING id`,
-      ['Regular User', 'user@evently.com', hashedPassword, 'user', 150.00, 'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg']
+      [
+        'Regular User', 
+        'user@evently.com', 
+        hashedPassword, 
+        'user', 
+        150.00, 
+        'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg',
+        JSON.stringify({ eventReminders: true, newEvents: true, priceDrops: true, bookingConfirmations: true })
+      ]
     );
     const userId = user.rows[0]?.id;
     console.log('Regular user seeded.');
@@ -74,8 +92,8 @@ async function seed() {
 
     for (const event of events) {
       await db.query(
-        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, status, organizer_id) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, status, organizer_id, has_assigned_seats, capacity, available_seats) 
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
         [
           event.title,
           event.description,
@@ -88,7 +106,10 @@ async function seed() {
           event.price,
           event.rating,
           event.status,
-          event.organizer_id
+          event.organizer_id,
+          true,
+          100,
+          100
         ]
       );
     }
