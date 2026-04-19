@@ -1,16 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useDebounce } from '../hooks/useDebounce';
 import { Search, Filter, Calendar, MapPin, Star, Heart, Plus, XCircle, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useEvents } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
 
 const EventsPage: React.FC = () => {
   const { events, addEvent } = useEvents();
   const { user, favorites, toggleFavorite } = useUser();
+  const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [priceRange, setPriceRange] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const searchParam = params.get('search');
+    const categoryParam = params.get('category');
+    
+    if (searchParam) setSearchTerm(searchParam);
+    if (categoryParam) setSelectedCategory(categoryParam);
+  }, [location.search]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newEvent, setNewEvent] = useState({
     title: '',
@@ -38,9 +50,9 @@ const EventsPage: React.FC = () => {
 
 
   const filteredEvents = events.filter(event => {
-    const matchesSearch = event.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         event.venue.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         event.location.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = event.title.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+                         event.venue.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+                         event.location.toLowerCase().includes(debouncedSearchTerm.toLowerCase());
     
     const matchesCategory = selectedCategory === 'all' || event.category.toLowerCase() === selectedCategory.toLowerCase();
     

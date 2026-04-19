@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useDebounce } from '../hooks/useDebounce';
 import { 
   Plus, Search, Edit, Trash2, Eye, Users, Calendar,
   TrendingUp, DollarSign, BarChart3, Filter, Download,
@@ -13,6 +14,7 @@ const AdminPage: React.FC = () => {
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [editingEvent, setEditingEvent] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [users, setUsers] = useState<any[]>([]);
   const [statsData, setStatsData] = useState<any>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
@@ -128,9 +130,14 @@ const AdminPage: React.FC = () => {
   };
 
   const filteredEvents = events.filter(event =>
-    event.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    event.venue.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    event.location.toLowerCase().includes(searchTerm.toLowerCase())
+    event.title.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+    event.venue.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+    event.location.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+  );
+
+  const filteredUsers = users.filter(user =>
+    user.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+    user.email.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
   );
 
   // Stats configuration
@@ -502,7 +509,7 @@ const AdminPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white">
-                    {users.map(u => (
+                    {filteredUsers.map(u => (
                       <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50">
                         <td className="px-6 py-4">
                           <div className="font-medium text-gray-900">{u.name}</div>
@@ -515,7 +522,7 @@ const AdminPage: React.FC = () => {
                         </td>
                       </tr>
                     ))}
-                    {users.length === 0 && (
+                    {filteredUsers.length === 0 && (
                       <tr>
                         <td colSpan={2} className="px-6 py-12 text-center text-gray-500">No users found</td>
                       </tr>
