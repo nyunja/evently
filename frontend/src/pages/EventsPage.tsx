@@ -27,6 +27,23 @@ const EventsPage: React.FC = () => {
   const [dateFilter, setDateFilter] = useState('all');
   const [sortBy, setSortBy] = useState('date-desc');
 
+  // Modal & form state for "Host Event"
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newEvent, setNewEvent] = useState({
+    title: '',
+    date: '',
+    time: '',
+    venue: '',
+    location: '',
+    category: '',
+    price: '',
+    description: '',
+    capacity: '100',
+    image: '',
+    has_assigned_seats: false,
+    extras: [] as { name: string; price: string; description: string }[],
+  });
+
   // Infinite scroll sentinel ref
   const sentinelRef = useRef<HTMLDivElement>(null);
 
