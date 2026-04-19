@@ -11,7 +11,12 @@ export function useInfiniteScroll(
   isLoading: boolean
 ): void {
   const loadMoreRef = useRef(loadMore);
+  const hasMoreRef = useRef(hasMore);
+  const isLoadingRef = useRef(isLoading);
+
   loadMoreRef.current = loadMore;
+  hasMoreRef.current = hasMore;
+  isLoadingRef.current = isLoading;
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -19,14 +24,14 @@ export function useInfiniteScroll(
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !isLoading) {
+        if (entries[0].isIntersecting && hasMoreRef.current && !isLoadingRef.current) {
           loadMoreRef.current();
         }
       },
-      { rootMargin: '200px' } // trigger 200px before the sentinel is visible
+      { rootMargin: '200px' }
     );
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [sentinelRef, hasMore, isLoading]);
+  }, [sentinelRef]); // Only depend on the ref itself
 }

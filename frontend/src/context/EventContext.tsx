@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo } from 'react';
 import api from '../services/api';
 
 export interface Event {
@@ -166,7 +166,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     }
   }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     events,
     selectedEvent,
     setSelectedEvent,
@@ -183,7 +183,18 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     fetchEventById,
     loading,
     error,
-  };
+  }), [
+    events,
+    selectedEvent,
+    fetchEvents,
+    fetchFilteredEvents,
+    pagedEvents,
+    nextCursor,
+    hasMore,
+    isFetchingMore,
+    loading,
+    error,
+  ]);
 
   return (
     <EventContext.Provider value={value}>

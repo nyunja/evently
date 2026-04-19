@@ -67,7 +67,9 @@ const EventsPage: React.FC = () => {
   }, [debouncedSearchTerm, selectedCategory, priceRange, dateFilter, sortBy]);
 
   useEffect(() => {
-    fetchFilteredEvents(buildParams(), false);
+    if (!isFetchingMore) {
+      fetchFilteredEvents(buildParams(), false);
+    }
   }, [buildParams, fetchFilteredEvents]);
 
   // Load next page via infinite scroll
