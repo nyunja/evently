@@ -6,10 +6,29 @@ export const getEvents = async (req: AuthRequest, res: Response, next: NextFunct
   try {
     const isAdmin = req.user?.role === 'admin';
     const requestedStatus = req.query.status as string | undefined;
-
-    // Admins can filter by any status explicitly; otherwise everyone (admin or not) sees only approved
     const status = (isAdmin && requestedStatus) ? requestedStatus : 'approved';
-    
+
+    // If pagination or filter params are present, use the cursor-paginated path
+    const hasPaginationParams = req.query.limit || req.query.cursor || req.query.search
+      || req.query.category || req.query.price_min || req.query.price_max
+      || req.query.date_filter || req.query.sort_by;
+
+    if (hasPaginationParams) {
+      const result = await eventModel.getFilteredEvents({
+        status,
+        search:       req.query.search as string | undefined,
+        category:     req.query.category as string | undefined,
+        price_min:    req.query.price_min ? Number(req.query.price_min) : undefined,
+        price_max:    req.query.price_max ? Number(req.query.price_max) : undefined,
+        date_filter:  req.query.date_filter as eventModel.DateFilter | undefined,
+        sort_by:      req.query.sort_by as eventModel.SortBy | undefined,
+        cursor:       req.query.cursor as string | undefined,
+        limit:        req.query.limit ? Number(req.query.limit) : 9,
+      });
+      return res.json(result);
+    }
+
+    // Simple all-events path — used by Admin dashboard and Landing page
     const events = await eventModel.getAllEvents(status);
     res.json(events);
   } catch (error) {

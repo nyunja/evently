@@ -57,6 +57,147 @@ export const getAllEvents = async (status?: string): Promise<Event[]> => {
   return result.rows;
 };
 
+export type SortBy = 'date-asc' | 'date-desc' | 'price-asc' | 'price-desc' | 'rating-desc';
+export type DateFilter = 'today' | 'tomorrow' | 'this-week' | 'this-month';
+
+export interface EventQuery {
+  status?: string;
+  search?: string;
+  category?: string;
+  price_min?: number;
+  price_max?: number;
+  date_filter?: DateFilter;
+  sort_by?: SortBy;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface PaginatedEvents {
+  events: Event[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export const getFilteredEvents = async (query: EventQuery): Promise<PaginatedEvents> => {
+  const {
+    status = 'approved',
+    search,
+    category,
+    price_min,
+    price_max,
+    date_filter,
+    sort_by = 'date-desc',
+    cursor,
+    limit = 9,
+  } = query;
+
+  const params: any[] = [];
+  const addParam = (value: any): string => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+
+  const conditions: string[] = [`e.status = ${addParam(status)}`];
+
+  if (search) {
+    const p1 = addParam(`%${search}%`);
+    const p2 = addParam(`%${search}%`);
+    const p3 = addParam(`%${search}%`);
+    conditions.push(`(e.title ILIKE ${p1} OR e.venue ILIKE ${p2} OR e.location ILIKE ${p3})`);
+  }
+
+  if (category && category !== 'all') {
+    conditions.push(`LOWER(e.category) = ${addParam(category.toLowerCase())}`);
+  }
+
+  if (price_min !== undefined) {
+    conditions.push(`e.price >= ${addParam(price_min)}`);
+  }
+
+  if (price_max !== undefined) {
+    conditions.push(`e.price <= ${addParam(price_max)}`);
+  }
+
+  if (date_filter) {
+    switch (date_filter) {
+      case 'today':
+        conditions.push(`e.date::date = CURRENT_DATE`);
+        break;
+      case 'tomorrow':
+        conditions.push(`e.date::date = CURRENT_DATE + INTERVAL '1 day'`);
+        break;
+      case 'this-week':
+        conditions.push(`e.date::date >= CURRENT_DATE AND e.date::date <= CURRENT_DATE + INTERVAL '7 days'`);
+        break;
+      case 'this-month':
+        conditions.push(`e.date::date >= DATE_TRUNC('month', CURRENT_DATE) AND e.date::date < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')`);
+        break;
+    }
+  }
+
+  // Sort configuration: field, SQL direction, and seek comparison operator
+  const sortConfig: Record<SortBy, { field: string; dir: 'ASC' | 'DESC'; seekOp: '<' | '>' }> = {
+    'date-desc':   { field: 'e.date',   dir: 'DESC', seekOp: '<' },
+    'date-asc':    { field: 'e.date',   dir: 'ASC',  seekOp: '>' },
+    'price-asc':   { field: 'e.price',  dir: 'ASC',  seekOp: '>' },
+    'price-desc':  { field: 'e.price',  dir: 'DESC', seekOp: '<' },
+    'rating-desc': { field: 'e.rating', dir: 'DESC', seekOp: '<' },
+  };
+  const sort = sortConfig[sort_by] ?? sortConfig['date-desc'];
+
+  // Decode cursor for compound seek — stable across inserts/deletes
+  if (cursor) {
+    try {
+      const { sort_value, id } = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8'));
+      const sv1 = addParam(sort_value);
+      const sv2 = addParam(sort_value);
+      const pid = addParam(id);
+      const op = sort.seekOp;
+      conditions.push(`(${sort.field} ${op} ${sv1} OR (${sort.field} = ${sv2} AND e.id ${op} ${pid}))`);
+    } catch {
+      // Malformed cursor — start from the beginning
+    }
+  }
+
+  const whereClause = `WHERE ${conditions.join(' AND ')}`;
+  const orderClause = `ORDER BY ${sort.field} ${sort.dir}, e.id ${sort.dir}`;
+  // Fetch limit+1 to determine hasMore without a separate COUNT query
+  const limitClause = `LIMIT ${addParam(limit + 1)}`;
+
+  const queryStr = `
+    SELECT e.*, u.name as organizer_name, u.avatar as organizer_avatar
+    FROM events e
+    LEFT JOIN users u ON e.organizer_id = u.id
+    ${whereClause}
+    ${orderClause}
+    ${limitClause}
+  `;
+
+  const result = await db.query(queryStr, params);
+  const rows = result.rows;
+
+  const hasMore = rows.length > limit;
+  const events: Event[] = hasMore ? rows.slice(0, limit) : rows;
+
+  let nextCursor: string | null = null;
+  if (hasMore && events.length > 0) {
+    const last = events[events.length - 1];
+    const sortValueMap: Record<SortBy, any> = {
+      'date-asc':    last.date,
+      'date-desc':   last.date,
+      'price-asc':   last.price,
+      'price-desc':  last.price,
+      'rating-desc': last.rating,
+    };
+    nextCursor = Buffer.from(
+      JSON.stringify({ sort_value: sortValueMap[sort_by], id: last.id })
+    ).toString('base64');
+  }
+
+  return { events, nextCursor, hasMore };
+
+};
+
 export const getEventById = async (id: number): Promise<Event | null> => {
   const result = await db.query(
     `SELECT e.*, u.name as organizer_name, u.avatar as organizer_avatar 
