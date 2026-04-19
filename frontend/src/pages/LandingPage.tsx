@@ -8,7 +8,6 @@ const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const { events, loading, error } = useEvents();
   const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
 
   const featuredEvents = events.slice(0, 3);
   const upcomingEvents = events.slice(3, 7);
@@ -75,13 +74,6 @@ const LandingPage: React.FC = () => {
 
   const currentEvent = featuredEvents[featuredIndex];
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/events?search=${encodeURIComponent(searchQuery.trim())}`);
-    }
-  };
-
   if (!currentEvent) return null;
 
   return (
@@ -122,23 +114,6 @@ const LandingPage: React.FC = () => {
                 <span className="font-semibold text-emerald-600">${currentEvent.price}</span>
               </div>
             </div>
-
-            <form onSubmit={handleSearch} className="relative max-w-md">
-              <input
-                type="text"
-                placeholder="Search for amazing events..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-12 pr-24 py-4 bg-gray-50 border-0 rounded-2xl focus:ring-2 focus:ring-emerald-500 shadow-inner"
-              />
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
-              <button
-                type="submit"
-                className="absolute right-2 top-2 bottom-2 px-6 bg-emerald-500 text-white rounded-xl font-semibold hover:bg-emerald-600 transition-colors"
-              >
-                Search
-              </button>
-            </form>
             
             <div className="flex space-x-4">
               <button className="flex items-center space-x-2 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-colors">

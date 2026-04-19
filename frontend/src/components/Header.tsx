@@ -1,52 +1,62 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Search, MapPin, Menu, Bell, QrCode } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 interface HeaderProps {
   onMenuClick: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
+  const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      navigate(`/events?search=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
   return (
-    <header className="bg-white/80 backdrop-blur-sm rounded-3xl mx-4 mt-4 p-6 shadow-lg border border-white/20">
+    <header className="bg-white/80 backdrop-blur-sm rounded-3xl mx-4 mt-4 p-4 lg:p-6 shadow-lg border border-white/20">
       <div className="flex items-center justify-between">
         {/* Mobile menu button */}
         <button
           onClick={onMenuClick}
-          className="lg:hidden p-3 rounded-2xl hover:bg-gray-100/80 transition-colors"
+          className="lg:hidden p-2 rounded-2xl hover:bg-gray-100/80 transition-colors mr-2"
         >
           <Menu className="w-6 h-6 text-gray-600" />
         </button>
 
         {/* Search Bar */}
-        <div className="flex-1 max-w-2xl mx-6">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+        <form onSubmit={handleSearch} className="flex-1 max-w-2xl lg:mx-6">
+          <div className="relative group">
             <input
               type="text"
               placeholder="Type to Search..."
-              className="w-full pl-12 pr-4 py-4 bg-gray-50/80 backdrop-blur-sm rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white/90 transition-all placeholder-gray-500"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-5 pr-12 py-3 lg:py-4 bg-gray-50/80 backdrop-blur-sm rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white/90 transition-all placeholder-gray-500 text-sm lg:text-base"
             />
+            <button 
+              type="submit"
+              className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors shadow-sm"
+            >
+              <Search className="w-4 h-4 lg:w-5 h-5" />
+            </button>
           </div>
-        </div>
+        </form>
 
-        {/* Right Section */}
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-2 lg:space-x-4 ml-2">
           {/* Easy scan button */}
-          <div className="hidden md:flex items-center space-x-2 px-4 py-3 bg-gray-50/80 backdrop-blur-sm rounded-2xl">
+          <div className="hidden xl:flex items-center space-x-2 px-4 py-3 bg-gray-50/80 backdrop-blur-sm rounded-2xl">
             <QrCode className="w-5 h-5 text-gray-600" />
-            <span className="text-sm font-medium text-gray-600">Easy scan by phone</span>
-          </div>
-          
-          {/* Location */}
-          <div className="hidden lg:flex items-center space-x-2 text-gray-600">
-            <MapPin className="w-5 h-5" />
-            <span className="text-sm font-medium">New York, NY</span>
+            <span className="text-sm font-medium text-gray-600">Easy scan</span>
           </div>
           
           {/* Notification */}
-          <button className="relative p-3 rounded-2xl hover:bg-gray-100/80 transition-colors">
-            <Bell className="w-6 h-6 text-gray-600" />
-            <span className="absolute -top-1 -right-1 w-6 h-6 bg-emerald-500 text-white text-xs rounded-full flex items-center justify-center font-semibold shadow-lg">
+          <button className="relative p-2 lg:p-3 rounded-2xl hover:bg-gray-100/80 transition-colors">
+            <Bell className="w-5 h-5 lg:w-6 h-6 text-gray-600" />
+            <span className="absolute -top-1 -right-1 w-5 h-5 lg:w-6 lg:h-6 bg-emerald-500 text-white text-[10px] lg:text-xs rounded-full flex items-center justify-center font-semibold shadow-lg">
               3
             </span>
           </button>
