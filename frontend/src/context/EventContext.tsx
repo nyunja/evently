@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
 import api from '../services/api';
 
 export interface Event {
@@ -78,7 +78,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const [error, setError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
 
-  const fetchEvents = async (status?: string) => {
+  const fetchEvents = useCallback(async (status?: string) => {
     try {
       setLoading(true);
       const response = await api.get('/events', { params: { status } });
@@ -88,9 +88,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchFilteredEvents = async (params: FilterParams, append = false) => {
+  const fetchFilteredEvents = useCallback(async (params: FilterParams, append = false) => {
     try {
       setIsFetchingMore(true);
       const response = await api.get('/events', { params: { limit: 9, ...params } });
@@ -103,13 +103,13 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     } finally {
       setIsFetchingMore(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchEvents();
   }, []);
 
-  const addEvent = async (event: Omit<Event, 'id' | 'status'>) => {
+  const addEvent = useCallback(async (event: Omit<Event, 'id' | 'status'>) => {
     try {
       await api.post('/events', event);
       await fetchEvents();
@@ -118,9 +118,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       setError(msg);
       throw new Error(msg);
     }
-  };
+  }, [fetchEvents]);
 
-  const updateEvent = async (id: string, updatedFields: Partial<Event>) => {
+  const updateEvent = useCallback(async (id: string, updatedFields: Partial<Event>) => {
     try {
       await api.put(`/events/${id}`, updatedFields);
       await fetchEvents();
@@ -129,9 +129,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       setError(msg);
       throw new Error(msg);
     }
-  };
+  }, [fetchEvents]);
 
-  const deleteEvent = async (id: string) => {
+  const deleteEvent = useCallback(async (id: string) => {
     try {
       await api.delete(`/events/${id}`);
       setEvents(prev => prev.filter(e => e.id.toString() !== id.toString()));
@@ -140,9 +140,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       setError(msg);
       throw new Error(msg);
     }
-  };
+  }, []);
 
-  const updateEventStatus = async (id: string, status: string) => {
+  const updateEventStatus = useCallback(async (id: string, status: string) => {
     try {
       await api.patch(`/events/${id}/status`, { status });
       await fetchEvents();
@@ -151,9 +151,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       setError(msg);
       throw new Error(msg);
     }
-  };
+  }, [fetchEvents]);
 
-  const fetchEventById = async (id: string) => {
+  const fetchEventById = useCallback(async (id: string) => {
     try {
       setLoading(true);
       const response = await api.get(`/events/${id}`);
@@ -164,7 +164,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const value = {
     events,
