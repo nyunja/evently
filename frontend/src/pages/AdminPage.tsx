@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useDebounce } from '../hooks/useDebounce';
-import { 
+import {
   Plus, Search, Edit, Trash2, Eye, Users, Calendar,
   TrendingUp, DollarSign, BarChart3, Filter, Download,
   CheckCircle, XCircle, Clock
@@ -43,6 +43,7 @@ const AdminPage: React.FC = () => {
 
   useEffect(() => {
     const loadAdminData = async () => {
+      setSearchTerm(''); // Clear search when switching tabs to avoid confusion
       try {
         if (activeTab === 'pending') {
           await fetchEvents('pending');
@@ -76,7 +77,7 @@ const AdminPage: React.FC = () => {
         image: newEvent.image || 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg',
         extras: newEvent.extras.map(e => ({ ...e, price: parseFloat(e.price) || 0 }))
       };
-      
+
       await addEvent(eventData as any);
       setNewEvent({
         title: '',
@@ -142,37 +143,37 @@ const AdminPage: React.FC = () => {
 
   // Stats configuration
   const stats = [
-    { 
-      title: 'Total Events', 
-      value: statsData?.totalEvents?.toString() || events.length.toString(), 
-      change: '+12%', 
-      trend: 'up', 
-      icon: Calendar, 
-      color: 'from-blue-400 to-blue-600' 
+    {
+      title: 'Total Events',
+      value: statsData?.totalEvents?.toString() || events.length.toString(),
+      change: '+12%',
+      trend: 'up',
+      icon: Calendar,
+      color: 'from-blue-400 to-blue-600'
     },
-    { 
-      title: 'Pending', 
-      value: statsData?.pendingEvents?.toString() || events.filter(e => e.status === 'pending').length.toString(), 
-      change: 'Action Required', 
-      trend: 'neutral', 
-      icon: Clock, 
-      color: 'from-amber-400 to-amber-600' 
+    {
+      title: 'Pending',
+      value: statsData?.pendingEvents?.toString() || events.filter(e => e.status === 'pending').length.toString(),
+      change: 'Action Required',
+      trend: 'neutral',
+      icon: Clock,
+      color: 'from-amber-400 to-amber-600'
     },
-    { 
-      title: 'Tickets Sold', 
-      value: statsData?.ticketsSold?.toLocaleString() || '0', 
-      change: '+8%', 
-      trend: 'up', 
-      icon: DollarSign, 
-      color: 'from-emerald-400 to-emerald-600' 
+    {
+      title: 'Tickets Sold',
+      value: statsData?.ticketsSold?.toLocaleString() || '0',
+      change: '+8%',
+      trend: 'up',
+      icon: DollarSign,
+      color: 'from-emerald-400 to-emerald-600'
     },
-    { 
-      title: 'Revenue', 
-      value: `$${statsData?.revenue?.toLocaleString() || '0'}`, 
-      change: '+15%', 
-      trend: 'up', 
-      icon: TrendingUp, 
-      color: 'from-purple-400 to-purple-600' 
+    {
+      title: 'Revenue',
+      value: `$${statsData?.revenue?.toLocaleString() || '0'}`,
+      change: '+15%',
+      trend: 'up',
+      icon: TrendingUp,
+      color: 'from-purple-400 to-purple-600'
     },
   ];
 
@@ -361,10 +362,10 @@ const AdminPage: React.FC = () => {
                           onChange={(e) => updateExtraField(idx, 'description', e.target.value)}
                           className="px-3 py-2 bg-white border border-gray-100 rounded-xl text-sm"
                         />
-                        <button 
+                        <button
                           onClick={() => {
                             const updated = newEvent.extras.filter((_, i) => i !== idx);
-                            setNewEvent({...newEvent, extras: updated});
+                            setNewEvent({ ...newEvent, extras: updated });
                           }}
                           className="absolute -top-2 -right-2 bg-white rounded-full shadow-md p-1 text-red-400 hover:text-red-600"
                         >
@@ -413,7 +414,7 @@ const AdminPage: React.FC = () => {
 
           <div className="p-8">
             {activeTab === 'overview' && (
-               <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {stats.map((stat) => (
                   <div key={stat.title} className={`bg-gradient-to-br ${stat.color} p-6 rounded-2xl text-white`}>
                     <div className="flex items-center justify-between mb-4">
@@ -457,11 +458,10 @@ const AdminPage: React.FC = () => {
                               {event.organizer_name || 'System Admin'}
                             </td>
                             <td className="px-6 py-4">
-                              <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                                event.status === 'approved' ? 'bg-green-100 text-green-700' : 
-                                event.status === 'pending' ? 'bg-amber-100 text-amber-700' : 
-                                'bg-red-100 text-red-700'
-                              }`}>
+                              <span className={`px-3 py-1 rounded-full text-xs font-medium ${event.status === 'approved' ? 'bg-green-100 text-green-700' :
+                                  event.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                                    'bg-red-100 text-red-700'
+                                }`}>
                                 {event.status}
                               </span>
                             </td>
@@ -498,38 +498,53 @@ const AdminPage: React.FC = () => {
                 </div>
               </div>
             )}
-            
+
             {activeTab === 'users' && (
-               <div className="bg-gray-50 rounded-2xl overflow-hidden">
-                <table className="w-full">
-                  <thead className="bg-white border-b border-gray-200">
-                    <tr>
-                      <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
-                      <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white">
-                    {filteredUsers.map(u => (
-                      <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50">
-                        <td className="px-6 py-4">
-                          <div className="font-medium text-gray-900">{u.name}</div>
-                          <div className="text-sm text-gray-500">{u.email}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
-                            {u.role}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredUsers.length === 0 && (
+              <div className="space-y-6">
+                <div className="flex items-center space-x-4">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search users by name or email..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-gray-50 rounded-2xl overflow-hidden">
+                  <table className="w-full">
+                    <thead className="bg-white border-b border-gray-200">
                       <tr>
-                        <td colSpan={2} className="px-6 py-12 text-center text-gray-500">No users found</td>
+                        <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
+                        <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-               </div>
+                    </thead>
+                    <tbody className="bg-white">
+                      {filteredUsers.map(u => (
+                        <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="px-6 py-4">
+                            <div className="font-medium text-gray-900">{u.name}</div>
+                            <div className="text-sm text-gray-500">{u.email}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                              {u.role}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredUsers.length === 0 && (
+                        <tr>
+                          <td colSpan={2} className="px-6 py-12 text-center text-gray-500">No users found</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
           </div>
         </div>
