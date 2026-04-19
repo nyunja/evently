@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDebounce } from '../hooks/useDebounce';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
-import { Search, Filter, Calendar, MapPin, Star, Heart, Plus, XCircle, Trash2 } from 'lucide-react';
+import { Search, Calendar, MapPin, Star, Heart, Plus, XCircle, Trash2 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useEvents } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
@@ -51,14 +51,14 @@ const EventsPage: React.FC = () => {
 
   useEffect(() => {
     fetchFilteredEvents(buildParams(), false);
-  }, [buildParams]);
+  }, [buildParams, fetchFilteredEvents]);
 
   // Load next page via infinite scroll
   const loadMore = useCallback(() => {
     if (nextCursor && hasMore && !isFetchingMore) {
       fetchFilteredEvents({ ...buildParams(), cursor: nextCursor }, true);
     }
-  }, [nextCursor, hasMore, isFetchingMore, buildParams]);
+  }, [nextCursor, hasMore, isFetchingMore, buildParams, fetchFilteredEvents]);
 
   useInfiniteScroll(sentinelRef, loadMore, hasMore, isFetchingMore);
 
@@ -85,7 +85,7 @@ const EventsPage: React.FC = () => {
         extras: newEvent.extras.map(e => ({ ...e, price: parseFloat(e.price) || 0 }))
       };
       
-      await addEvent(eventData as any);
+      await addEvent(eventData as Parameters<typeof addEvent>[0]);
       alert('Event submitted for approval!');
       setShowCreateModal(false);
       setNewEvent({
@@ -116,7 +116,7 @@ const EventsPage: React.FC = () => {
 
   const updateExtraField = (index: number, field: string, value: string) => {
     const updatedExtras = [...newEvent.extras];
-    (updatedExtras[index] as any)[field] = value;
+    (updatedExtras[index] as Record<string, string>)[field] = value;
     setNewEvent({ ...newEvent, extras: updatedExtras });
   };
 
