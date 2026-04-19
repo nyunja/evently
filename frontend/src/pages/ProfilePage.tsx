@@ -9,11 +9,16 @@ import { useEvents } from '../context/EventContext';
 import { Link } from 'react-router-dom';
 
 const ProfilePage: React.FC = () => {
-  const { user, bookings, favorites, updateBalance } = useUser();
+  const { user, bookings, favorites, updateBalance, updateProfile } = useUser();
   const { events } = useEvents();
   const [activeTab, setActiveTab] = useState('tickets');
   const [showAddFunds, setShowAddFunds] = useState(false);
   const [fundAmount, setFundAmount] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [profileData, setProfileData] = useState({
+    name: user?.name || '',
+    email: user?.email || '',
+  });
 
   const tabs = [
     { id: 'tickets', label: 'My Tickets', icon: Ticket },
@@ -38,12 +43,37 @@ const ProfilePage: React.FC = () => {
 
   const favoriteEvents = events.filter(e => favorites.includes(e.id));
 
+  const handleSaveProfile = async () => {
+    try {
+      setIsSaving(true);
+      await updateProfile(profileData);
+      alert('Profile updated successfully!');
+    } catch (err) {
+      alert('Failed to update profile');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleAddFunds = () => {
     const amount = parseFloat(fundAmount);
     if (amount > 0) {
       updateBalance(amount);
       setFundAmount('');
       setShowAddFunds(false);
+    }
+  };
+
+  const handleToggleNotification = async (key: string) => {
+    if (!user) return;
+    try {
+      const newSettings = {
+        ...user.notification_settings,
+        [key]: !(user.notification_settings as any)[key]
+      };
+      await updateProfile({ notification_settings: newSettings });
+    } catch (err) {
+      console.error('Failed to update notification settings', err);
     }
   };
 
@@ -364,7 +394,8 @@ const ProfilePage: React.FC = () => {
                           </label>
                           <input
                             type="text"
-                            defaultValue={user?.name}
+                            value={profileData.name}
+                            onChange={(e) => setProfileData({...profileData, name: e.target.value})}
                             className="w-full px-4 py-3 bg-white rounded-2xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
                           />
                         </div>
@@ -374,10 +405,20 @@ const ProfilePage: React.FC = () => {
                           </label>
                           <input
                             type="email"
-                            defaultValue={user?.email}
+                            value={profileData.email}
+                            onChange={(e) => setProfileData({...profileData, email: e.target.value})}
                             className="w-full px-4 py-3 bg-white rounded-2xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
                           />
                         </div>
+                      </div>
+                      <div className="mt-4 flex justify-end">
+                        <button
+                          onClick={handleSaveProfile}
+                          disabled={isSaving}
+                          className="px-6 py-2 bg-emerald-500 text-white rounded-xl font-semibold hover:bg-emerald-600 transition-colors disabled:opacity-50"
+                        >
+                          {isSaving ? 'Saving...' : 'Save Changes'}
+                        </button>
                       </div>
                     </div>
 
@@ -386,15 +427,20 @@ const ProfilePage: React.FC = () => {
                       <h3 className="text-lg font-semibold text-gray-800 mb-4">Notifications</h3>
                       <div className="space-y-4">
                         {[
-                          'Event reminders',
-                          'New events in your area',
-                          'Price drop alerts',
-                          'Booking confirmations',
+                          { key: 'eventReminders', label: 'Event reminders' },
+                          { key: 'newEvents', label: 'New events in your area' },
+                          { key: 'priceDrops', label: 'Price drop alerts' },
+                          { key: 'bookingConfirmations', label: 'Booking confirmations' },
                         ].map((item) => (
-                          <div key={item} className="flex items-center justify-between">
-                            <span className="text-gray-700">{item}</span>
+                          <div key={item.key} className="flex items-center justify-between">
+                            <span className="text-gray-700">{item.label}</span>
                             <label className="relative inline-flex items-center cursor-pointer">
-                              <input type="checkbox" className="sr-only peer" defaultChecked />
+                              <input 
+                                type="checkbox" 
+                                className="sr-only peer" 
+                                checked={user?.notification_settings?.[item.key as keyof typeof user.notification_settings] || false} 
+                                onChange={() => handleToggleNotification(item.key)}
+                              />
                               <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
                             </label>
                           </div>

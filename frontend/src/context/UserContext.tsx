@@ -8,6 +8,12 @@ interface User {
   avatar?: string;
   role: 'user' | 'admin';
   balance: number;
+  notification_settings: {
+    eventReminders: boolean;
+    newEvents: boolean;
+    priceDrops: boolean;
+    bookingConfirmations: boolean;
+  };
 }
 
 interface Booking {
@@ -36,6 +42,7 @@ interface UserContextType {
   addBooking: (booking: Booking) => void;
   toggleFavorite: (eventId: string) => void;
   updateBalance: (amount: number) => Promise<void>;
+  updateProfile: (data: Partial<User>) => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -166,6 +173,16 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     }
   };
 
+  const updateProfile = async (data: Partial<User>) => {
+    try {
+      const response = await api.patch('/users/profile', data);
+      setUser(response.data);
+    } catch (error) {
+      console.error('Failed to update profile', error);
+      throw error;
+    }
+  };
+
   const value = {
     user,
     bookings,
@@ -178,6 +195,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     addBooking,
     toggleFavorite,
     updateBalance,
+    updateProfile,
   };
 
   return (

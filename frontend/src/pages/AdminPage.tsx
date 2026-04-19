@@ -5,6 +5,7 @@ import {
   CheckCircle, XCircle, Clock
 } from 'lucide-react';
 import { useEvents } from '../context/EventContext';
+import api from '../services/api';
 
 const AdminPage: React.FC = () => {
   const { events, addEvent, updateEvent, deleteEvent, updateEventStatus, fetchEvents } = useEvents();
@@ -12,6 +13,9 @@ const AdminPage: React.FC = () => {
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [editingEvent, setEditingEvent] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [users, setUsers] = useState<any[]>([]);
+  const [statsData, setStatsData] = useState<any>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState(false);
 
   const [newEvent, setNewEvent] = useState({
     title: '',
@@ -34,11 +38,27 @@ const AdminPage: React.FC = () => {
   ];
 
   useEffect(() => {
-    if (activeTab === 'pending') {
-      fetchEvents('pending');
-    } else if (activeTab === 'events') {
-      fetchEvents(); // Get all for admin
-    }
+    const loadAdminData = async () => {
+      try {
+        if (activeTab === 'pending') {
+          await fetchEvents('pending');
+        } else if (activeTab === 'events') {
+          await fetchEvents();
+        } else if (activeTab === 'users') {
+          const res = await api.get('/admin/users');
+          setUsers(res.data);
+        } else if (activeTab === 'overview') {
+          setIsLoadingStats(true);
+          const res = await api.get('/admin/stats');
+          setStatsData(res.data);
+          setIsLoadingStats(false);
+          await fetchEvents(); // Also get events for the count
+        }
+      } catch (err) {
+        console.error('Failed to load admin data:', err);
+      }
+    };
+    loadAdminData();
   }, [activeTab]);
 
   const handleAddEvent = async () => {
@@ -95,19 +115,40 @@ const AdminPage: React.FC = () => {
     event.location.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Mock users for the users tab
-  const mockUsers = [
-    { id: 1, name: 'John Doe', email: 'john@example.com', joinDate: '2024-01-15', ticketsPurchased: 5, totalSpent: 450, status: 'active' },
-    { id: 2, name: 'Jane Smith', email: 'jane@example.com', joinDate: '2024-02-10', ticketsPurchased: 2, totalSpent: 120, status: 'active' },
-    { id: 3, name: 'Bob Wilson', email: 'bob@example.com', joinDate: '2024-03-05', ticketsPurchased: 0, totalSpent: 0, status: 'inactive' },
-  ];
-
-  // Helper to render stats (simplified for now)
+  // Stats configuration
   const stats = [
-    { title: 'Total Events', value: events.length.toString(), change: '+12%', trend: 'up', icon: Calendar, color: 'from-blue-400 to-blue-600' },
-    { title: 'Pending', value: events.filter(e => e.status === 'pending').length.toString(), change: 'Action Required', trend: 'neutral', icon: Clock, color: 'from-amber-400 to-amber-600' },
-    { title: 'Tickets Sold', value: '1,847', change: '+8%', trend: 'up', icon: DollarSign, color: 'from-emerald-400 to-emerald-600' },
-    { title: 'Revenue', value: '$89,240', change: '+15%', trend: 'up', icon: TrendingUp, color: 'from-purple-400 to-purple-600' },
+    { 
+      title: 'Total Events', 
+      value: statsData?.totalEvents?.toString() || events.length.toString(), 
+      change: '+12%', 
+      trend: 'up', 
+      icon: Calendar, 
+      color: 'from-blue-400 to-blue-600' 
+    },
+    { 
+      title: 'Pending', 
+      value: statsData?.pendingEvents?.toString() || events.filter(e => e.status === 'pending').length.toString(), 
+      change: 'Action Required', 
+      trend: 'neutral', 
+      icon: Clock, 
+      color: 'from-amber-400 to-amber-600' 
+    },
+    { 
+      title: 'Tickets Sold', 
+      value: statsData?.ticketsSold?.toLocaleString() || '0', 
+      change: '+8%', 
+      trend: 'up', 
+      icon: DollarSign, 
+      color: 'from-emerald-400 to-emerald-600' 
+    },
+    { 
+      title: 'Revenue', 
+      value: `$${statsData?.revenue?.toLocaleString() || '0'}`, 
+      change: '+15%', 
+      trend: 'up', 
+      icon: TrendingUp, 
+      color: 'from-purple-400 to-purple-600' 
+    },
   ];
 
   return (
@@ -294,15 +335,24 @@ const AdminPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white">
-                    {mockUsers.map(u => (
+                    {users.map(u => (
                       <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50">
                         <td className="px-6 py-4">
                           <div className="font-medium text-gray-900">{u.name}</div>
                           <div className="text-sm text-gray-500">{u.email}</div>
                         </td>
-                        <td className="px-6 py-4 text-sm font-medium text-green-600">{u.status}</td>
+                        <td className="px-6 py-4">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                            {u.role}
+                          </span>
+                        </td>
                       </tr>
                     ))}
+                    {users.length === 0 && (
+                      <tr>
+                        <td colSpan={2} className="px-6 py-12 text-center text-gray-500">No users found</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
                </div>

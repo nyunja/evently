@@ -52,29 +52,10 @@ const EventDetailPage: React.FC = () => {
 
   const event = eventDetails;
 
-  const relatedEvents = [
-    {
-      id: '2',
-      title: 'Jazz Night',
-      image: 'https://images.pexels.com/photos/167636/pexels-photo-167636.jpeg',
-      category: 'Music',
-      rating: 4.6,
-    },
-    {
-      id: '3', 
-      title: 'Comedy Show',
-      image: 'https://images.pexels.com/photos/713149/pexels-photo-713149.jpeg',
-      category: 'Comedy',
-      rating: 4.5,
-    },
-    {
-      id: '4',
-      title: 'Art Exhibition', 
-      image: 'https://images.pexels.com/photos/1028638/pexels-photo-1028638.jpeg',
-      category: 'Art',
-      rating: 4.9,
-    },
-  ];
+  const { events } = useEvents();
+  const relatedEvents = events
+    .filter(e => e.category === eventDetails?.category && e.id !== id)
+    .slice(0, 3);
 
   const handleSeatClick = (seatLabel: string) => {
     const seat = seatsByLabel[seatLabel];

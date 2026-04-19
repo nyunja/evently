@@ -11,13 +11,16 @@ const LandingPage: React.FC = () => {
   const upcomingEvents = events.slice(3, 7);
 
   const categories = [
-    { name: 'Music', icon: '🎵', count: 124, color: 'from-purple-400 to-pink-500' },
-    { name: 'Theater', icon: '🎭', count: 45, color: 'from-blue-400 to-indigo-500' },
-    { name: 'Sports', icon: '⚽', count: 67, color: 'from-green-400 to-emerald-500' },
-    { name: 'Comedy', icon: '😂', count: 23, color: 'from-yellow-400 to-orange-500' },
-    { name: 'Conference', icon: '🎯', count: 89, color: 'from-teal-400 to-cyan-500' },
-    { name: 'Festival', icon: '🎪', count: 34, color: 'from-rose-400 to-red-500' },
-  ];
+    { name: 'Music', icon: '🎵', color: 'from-purple-400 to-pink-500' },
+    { name: 'Theater', icon: '🎭', color: 'from-blue-400 to-indigo-500' },
+    { name: 'Sports', icon: '⚽', color: 'from-green-400 to-emerald-500' },
+    { name: 'Comedy', icon: '😂', color: 'from-yellow-400 to-orange-500' },
+    { name: 'Conference', icon: '🎯', color: 'from-teal-400 to-cyan-500' },
+    { name: 'Festival', icon: '🎪', color: 'from-rose-400 to-red-500' },
+  ].map(cat => ({
+    ...cat,
+    count: events.filter(e => e.category.toLowerCase() === cat.name.toLowerCase()).length
+  }));
 
 
   if (loading) {
