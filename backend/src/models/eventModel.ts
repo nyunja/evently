@@ -78,7 +78,7 @@ export const getEventSeats = async (eventId: number): Promise<EventSeat[]> => {
   return result.rows;
 };
 
-export const createEvent = async (event: Omit<Event, 'id' | 'status'> & { status?: string }): Promise<Event> => {
+export const createEvent = async (event: Omit<Event, 'id' | 'status'> & { status?: string, extras?: any[] }): Promise<Event> => {
   const {
     title,
     description,
@@ -89,32 +89,74 @@ export const createEvent = async (event: Omit<Event, 'id' | 'status'> & { status
     image,
     category,
     price,
-    rating,
+    rating = 0,
     organizer_id,
     status = 'pending',
+    has_assigned_seats = false,
+    capacity = 100,
+    available_seats = 100,
+    extras = [],
   } = event;
 
-  const result = await db.query(
-    `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, organizer_id, status) 
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) 
-     RETURNING *`,
-    [
-      title,
-      description,
-      date,
-      time,
-      venue,
-      location,
-      image,
-      category,
-      price,
-      rating,
-      organizer_id,
-      status,
-    ]
-  );
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
 
-  return result.rows[0];
+    // 1. Insert the event
+    const eventResult = await client.query(
+      `INSERT INTO events (
+        title, description, date, time, venue, location, image, 
+        category, price, rating, organizer_id, status, 
+        has_assigned_seats, capacity, available_seats
+      ) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) 
+       RETURNING *`,
+      [
+        title, description, date, time, venue, location, image,
+        category, price, rating, organizer_id, status,
+        has_assigned_seats, capacity, available_seats
+      ]
+    );
+    const newEvent = eventResult.rows[0];
+
+    // 2. Insert extras if any
+    if (extras && extras.length > 0) {
+      for (const extra of extras) {
+        await client.query(
+          'INSERT INTO event_extras (event_id, name, description, price, icon) VALUES ($1, $2, $3, $4, $5)',
+          [newEvent.id, extra.name, extra.description || '', extra.price || 0, extra.icon || '']
+        );
+      }
+    }
+
+    // 3. Generate seats if applicable
+    if (has_assigned_seats) {
+      const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+      const seatsPerRow = 10;
+      let totalGenerated = 0;
+
+      for (const row of rows) {
+        if (totalGenerated >= capacity) break;
+        for (let i = 1; i <= seatsPerRow; i++) {
+          if (totalGenerated >= capacity) break;
+          const seatLabel = `${row}${i}`;
+          await client.query(
+            'INSERT INTO event_seats (event_id, seat_label, is_reserved) VALUES ($1, $2, $3)',
+            [newEvent.id, seatLabel, false]
+          );
+          totalGenerated++;
+        }
+      }
+    }
+
+    await client.query('COMMIT');
+    return newEvent;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 export const updateEvent = async (id: number, event: Partial<Event>): Promise<Event | null> => {
