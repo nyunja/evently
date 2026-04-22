@@ -15,7 +15,7 @@ const PRICE_RANGES: Record<string, { price_min?: number; price_max?: number }> =
 };
 
 const EventsPage: React.FC = () => {
-  const { addEvent, fetchFilteredEvents, pagedEvents, nextCursor, hasMore, isFetchingMore } = useEvents();
+  const { addEvent, fetchFilteredEvents, pagedEvents, nextCursor, hasMore, isFilterLoading, isFetchingMore } = useEvents();
   const { user, favorites, toggleFavorite } = useUser();
   const location = useLocation();
 
@@ -54,7 +54,9 @@ const EventsPage: React.FC = () => {
     setSelectedCategory(params.get('category') || 'all');
   }, [location.search]);
 
-  // Build filter params and fetch page 1 whenever any filter changes
+  // Build filter params and fetch page 1 whenever any filter changes.
+  // No isFetchingMore guard here — the context's AbortController cancels stale
+  // requests automatically, so we always kick off a fresh page-1 fetch.
   const buildParams = useCallback(() => {
     const priceParams = PRICE_RANGES[priceRange] || {};
     return {
@@ -67,19 +69,17 @@ const EventsPage: React.FC = () => {
   }, [debouncedSearchTerm, selectedCategory, priceRange, dateFilter, sortBy]);
 
   useEffect(() => {
-    if (!isFetchingMore) {
-      fetchFilteredEvents(buildParams(), false);
-    }
+    fetchFilteredEvents(buildParams(), false);
   }, [buildParams, fetchFilteredEvents]);
 
-  // Load next page via infinite scroll
+  // Load next page via infinite scroll — only for append fetches.
   const loadMore = useCallback(() => {
-    if (nextCursor && hasMore && !isFetchingMore) {
+    if (nextCursor && hasMore && !isFetchingMore && !isFilterLoading) {
       fetchFilteredEvents({ ...buildParams(), cursor: nextCursor }, true);
     }
-  }, [nextCursor, hasMore, isFetchingMore, buildParams, fetchFilteredEvents]);
+  }, [nextCursor, hasMore, isFetchingMore, isFilterLoading, buildParams, fetchFilteredEvents]);
 
-  useInfiniteScroll(sentinelRef, loadMore, hasMore, isFetchingMore);
+  useInfiniteScroll(sentinelRef, loadMore, hasMore, isFetchingMore || isFilterLoading);
 
   const hasActiveFilters = selectedCategory !== 'all' || priceRange !== 'all'
     || dateFilter !== 'all' || sortBy !== 'date-desc' || searchTerm !== '';
@@ -320,20 +320,39 @@ const EventsPage: React.FC = () => {
       </div>
 
       {/* Infinite scroll sentinel + bottom feedback */}
-      <div ref={sentinelRef} className="py-4 flex justify-center">
-        {isFetchingMore && (
+      {/*
+        Sentinel is only rendered while there are more pages to load so the
+        IntersectionObserver can't fire erroneously when the list is exhausted.
+        A separate full-width loading overlay covers the initial / filter fetch.
+      */}
+      {hasMore && !isFilterLoading && (
+        <div ref={sentinelRef} className="py-4 flex justify-center">
+          {isFetchingMore && (
+            <div className="flex items-center gap-3 text-gray-500">
+              <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+              <span className="text-sm">Loading more events...</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stable "all done" message — only once filter load is settled */}
+      {!isFilterLoading && !hasMore && pagedEvents.length > 0 && (
+        <p className="py-4 text-center text-sm text-gray-400">You've seen all events</p>
+      )}
+
+      {/* Filter / initial loading skeleton */}
+      {isFilterLoading && (
+        <div className="flex justify-center py-12">
           <div className="flex items-center gap-3 text-gray-500">
             <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            <span className="text-sm">Loading more events...</span>
+            <span className="text-sm">Loading events...</span>
           </div>
-        )}
-        {!hasMore && pagedEvents.length > 0 && !isFetchingMore && (
-          <p className="text-sm text-gray-400">You've seen all events</p>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* No Results */}
-      {pagedEvents.length === 0 && !isFetchingMore && (
+      {pagedEvents.length === 0 && !isFilterLoading && !isFetchingMore && (
         <div className="text-center py-12">
           <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <Calendar className="w-12 h-12 text-gray-400" />

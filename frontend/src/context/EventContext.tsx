@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo, useRef } from 'react';
 import api from '../services/api';
 
 export interface Event {
@@ -33,6 +33,9 @@ interface EventContextType {
   pagedEvents: Event[];
   nextCursor: string | null;
   hasMore: boolean;
+  /** True only while a page-1 / filter-reset fetch is in flight. */
+  isFilterLoading: boolean;
+  /** True only while an append (load-more) fetch is in flight. */
   isFetchingMore: boolean;
   addEvent: (event: Omit<Event, 'id' | 'status'>) => Promise<void>;
   updateEvent: (id: string, event: Partial<Event>) => Promise<void>;
@@ -73,10 +76,15 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const [pagedEvents, setPagedEvents] = useState<Event[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [isFilterLoading, setIsFilterLoading] = useState(false);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+
+  // Abort controller so that stale page-1 requests are cancelled when new
+  // filter params arrive before the previous request settles.
+  const filterAbortRef = useRef<AbortController | null>(null);
 
   const fetchEvents = useCallback(async (status?: string) => {
     try {
@@ -91,17 +99,50 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   }, []);
 
   const fetchFilteredEvents = useCallback(async (params: FilterParams, append = false) => {
-    try {
-      setIsFetchingMore(true);
-      const response = await api.get('/events', { params: { limit: 9, ...params } });
-      const { events: newEvents, nextCursor: nc, hasMore: hm } = response.data;
-      setPagedEvents(prev => append ? [...prev, ...newEvents] : newEvents);
-      setNextCursor(nc);
-      setHasMore(hm);
-    } catch (err: any) {
-      setError(err.response?.data?.error || err.message);
-    } finally {
-      setIsFetchingMore(false);
+    if (!append) {
+      // Cancel any in-flight page-1 request before starting a new one.
+      if (filterAbortRef.current) {
+        filterAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      filterAbortRef.current = controller;
+
+      try {
+        setIsFilterLoading(true);
+        // Reset pagination state immediately so the sentinel is hidden
+        // while the new result set is loading.
+        setHasMore(false);
+        setNextCursor(null);
+        const response = await api.get('/events', {
+          params: { limit: 9, ...params },
+          signal: controller.signal,
+        });
+        const { events: newEvents, nextCursor: nc, hasMore: hm } = response.data;
+        setPagedEvents(newEvents);
+        setNextCursor(nc);
+        setHasMore(hm);
+      } catch (err: any) {
+        // Ignore abort errors — they are intentional cancellations.
+        if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
+          setError(err.response?.data?.error || err.message);
+        }
+      } finally {
+        setIsFilterLoading(false);
+      }
+    } else {
+      // Append fetch (load more page).
+      try {
+        setIsFetchingMore(true);
+        const response = await api.get('/events', { params: { limit: 9, ...params } });
+        const { events: newEvents, nextCursor: nc, hasMore: hm } = response.data;
+        setPagedEvents(prev => [...prev, ...newEvents]);
+        setNextCursor(nc);
+        setHasMore(hm);
+      } catch (err: any) {
+        setError(err.response?.data?.error || err.message);
+      } finally {
+        setIsFetchingMore(false);
+      }
     }
   }, []);
 
@@ -175,6 +216,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     pagedEvents,
     nextCursor,
     hasMore,
+    isFilterLoading,
     isFetchingMore,
     addEvent,
     updateEvent,
@@ -191,6 +233,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     pagedEvents,
     nextCursor,
     hasMore,
+    isFilterLoading,
     isFetchingMore,
     loading,
     error,
