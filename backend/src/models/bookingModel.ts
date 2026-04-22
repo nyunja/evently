@@ -99,6 +99,7 @@ export const getBookingsByUserId = async (userId: number) => {
       e.time as "eventTime", 
       e.venue, 
       e.image as image,
+      b.is_checked_in as "isCheckedIn",
       (SELECT array_agg(seat_label) FROM event_seats WHERE booking_id = b.id) as seats
      FROM bookings b
      JOIN events e ON b.event_id = e.id
@@ -107,4 +108,26 @@ export const getBookingsByUserId = async (userId: number) => {
     [userId]
   );
   return result.rows;
+};
+
+export const getBookingByQRCode = async (qrCode: string) => {
+  const result = await db.query(
+    `SELECT b.*, e.title as "eventTitle" 
+     FROM bookings b
+     JOIN events e ON b.event_id = e.id
+     WHERE b.qr_code = $1`,
+    [qrCode]
+  );
+  return result.rows[0];
+};
+
+export const checkInBooking = async (qrCode: string) => {
+  const result = await db.query(
+    `UPDATE bookings 
+     SET is_checked_in = true 
+     WHERE qr_code = $1 
+     RETURNING *`,
+    [qrCode]
+  );
+  return result.rows[0];
 };

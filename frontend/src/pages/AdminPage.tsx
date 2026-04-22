@@ -3,7 +3,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import {
   Plus, Search, Edit, Trash2, Eye, Users, Calendar,
   TrendingUp, DollarSign, BarChart3, Filter, Download,
-  CheckCircle, XCircle, Clock
+  CheckCircle, XCircle, Clock, QrCode
 } from 'lucide-react';
 import { useEvents } from '../context/EventContext';
 import api from '../services/api';
@@ -18,6 +18,10 @@ const AdminPage: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
   const [statsData, setStatsData] = useState<any>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
+
+  const [qrCodeInput, setQrCodeInput] = useState('');
+  const [checkInResult, setCheckInResult] = useState<any>(null);
+  const [checkInError, setCheckInError] = useState('');
 
   const [newEvent, setNewEvent] = useState({
     title: '',
@@ -39,6 +43,7 @@ const AdminPage: React.FC = () => {
     { id: 'events', label: 'Events', icon: Calendar },
     { id: 'pending', label: 'Pending Approvals', icon: Clock },
     { id: 'users', label: 'Users', icon: Users },
+    { id: 'checkin', label: 'Door Check-in', icon: QrCode },
   ];
 
   useEffect(() => {
@@ -127,6 +132,22 @@ const AdminPage: React.FC = () => {
       }
     } catch (err) {
       console.error('Rejection failed', err);
+    }
+  };
+
+  const handleCheckIn = async () => {
+    setCheckInError('');
+    setCheckInResult(null);
+    if (!qrCodeInput) {
+      setCheckInError('Please enter a QR code');
+      return;
+    }
+    try {
+      const res = await api.post('/admin/check-in', { qrCode: qrCodeInput });
+      setCheckInResult(res.data.booking);
+      setQrCodeInput(''); // Clear input after success
+    } catch (err: any) {
+      setCheckInError(err.response?.data?.error || 'Check-in failed. Invalid QR code.');
     }
   };
 
@@ -427,6 +448,30 @@ const AdminPage: React.FC = () => {
               </div>
             )}
 
+            {activeTab === 'overview' && statsData?.dailyRevenue && statsData.dailyRevenue.length > 0 && (
+              <div className="mt-8 bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
+                <h3 className="text-lg font-bold text-gray-800 mb-6">Revenue - Last 7 Days</h3>
+                <div className="h-64 flex items-end space-x-2">
+                  {statsData.dailyRevenue.map((day: any, idx: number) => {
+                    const maxRevenue = Math.max(...statsData.dailyRevenue.map((d: any) => d.revenue), 1);
+                    const heightPercent = (day.revenue / maxRevenue) * 100;
+                    return (
+                      <div key={idx} className="flex-1 flex flex-col items-center justify-end group">
+                        <div className="opacity-0 group-hover:opacity-100 transition-opacity text-xs font-semibold text-emerald-600 mb-2">
+                          ${day.revenue}
+                        </div>
+                        <div 
+                          className="w-full bg-emerald-500 rounded-t-md transition-all hover:bg-emerald-400" 
+                          style={{ height: `${Math.max(heightPercent, 5)}%` }}
+                        ></div>
+                        <span className="text-xs text-gray-500 mt-2 truncate w-full text-center">{day.date.substring(5)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {(activeTab === 'events' || activeTab === 'pending') && (
               <div className="space-y-6">
                 <div className="flex items-center space-x-4">
@@ -543,6 +588,54 @@ const AdminPage: React.FC = () => {
                       )}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'checkin' && (
+              <div className="max-w-md mx-auto space-y-6 pt-8">
+                <div className="bg-white border border-gray-100 shadow-sm rounded-2xl p-6 text-center">
+                  <div className="bg-emerald-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <QrCode className="w-8 h-8 text-emerald-600" />
+                  </div>
+                  <h3 className="text-xl font-bold text-gray-800 mb-2">Manual Door Check-in</h3>
+                  <p className="text-gray-500 text-sm mb-6">Enter or scan the ticket QR code string to verify and admit attendees.</p>
+                  
+                  <div className="space-y-4">
+                    <input 
+                      type="text" 
+                      value={qrCodeInput}
+                      onChange={(e) => setQrCodeInput(e.target.value)}
+                      placeholder="e.g. QR-1698765432-ABCDE"
+                      className="w-full px-4 py-3 bg-gray-50 rounded-xl focus:ring-2 focus:ring-emerald-500 border-0 outline-none text-center font-mono"
+                    />
+                    <button 
+                      onClick={handleCheckIn}
+                      className="w-full py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition-colors shadow-md"
+                    >
+                      Verify & Check-in
+                    </button>
+                  </div>
+
+                  {checkInError && (
+                    <div className="mt-6 p-4 bg-red-50 text-red-600 rounded-xl text-sm font-medium flex items-start space-x-2 text-left">
+                      <XCircle className="w-5 h-5 flex-shrink-0" />
+                      <span>{checkInError}</span>
+                    </div>
+                  )}
+
+                  {checkInResult && (
+                    <div className="mt-6 p-4 bg-emerald-50 text-emerald-700 rounded-xl text-left border border-emerald-100">
+                      <div className="flex items-center space-x-2 mb-2">
+                        <CheckCircle className="w-6 h-6 text-emerald-600" />
+                        <span className="font-bold text-lg">Check-in Successful!</span>
+                      </div>
+                      <div className="space-y-1 text-sm pl-8 text-emerald-800">
+                        <p><strong>Ticket:</strong> {checkInResult.qr_code}</p>
+                        <p><strong>Quantity Admitted:</strong> {checkInResult.quantity}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
