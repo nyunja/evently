@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Calendar, Heart, Settings, LogOut, User, X, Shield, Plus, Loader2 } from 'lucide-react';
+import { Home, Calendar, Heart, Settings, LogOut, User, X, Shield, Plus, Loader2, Smartphone, CreditCard, CheckCircle2 } from 'lucide-react';
 import { useUser } from '../context/UserContext';
+import api from '../services/api';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -13,7 +14,10 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const location = useLocation();
   const [showTopup, setShowTopup] = useState(false);
   const [amount, setAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'mpesa'>('mpesa');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
   const [error, setError] = useState('');
 
   const navItems = [
@@ -178,7 +182,48 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 </div>
               )}
 
+              {successMessage && (
+                <div className="mb-6 p-4 bg-emerald-50 text-emerald-600 rounded-2xl text-sm font-medium flex items-center space-x-2 animate-in slide-in-from-top-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  <span>{successMessage}</span>
+                </div>
+              )}
+
               <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Payment Method</label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      onClick={() => setPaymentMethod('mpesa')}
+                      disabled={isSubmitting}
+                      className={`
+                        flex items-center justify-center space-x-2 py-4 rounded-2xl font-semibold transition-all border-2
+                        ${paymentMethod === 'mpesa'
+                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20'
+                          : 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'
+                        }
+                      `}
+                    >
+                      <Smartphone className="w-5 h-5" />
+                      <span>M-Pesa</span>
+                    </button>
+                    <button
+                      onClick={() => setPaymentMethod('card')}
+                      disabled={isSubmitting}
+                      className={`
+                        flex items-center justify-center space-x-2 py-4 rounded-2xl font-semibold transition-all border-2
+                        ${paymentMethod === 'card'
+                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20'
+                          : 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'
+                        }
+                      `}
+                    >
+                      <CreditCard className="w-5 h-5" />
+                      <span>Card</span>
+                    </button>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Quick Select</label>
                   <div className="grid grid-cols-3 gap-3">
@@ -201,32 +246,68 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Custom Amount</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
-                    <input
-                      type="number"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      disabled={isSubmitting}
-                      placeholder="0.00"
-                      className="w-full bg-slate-50 border-2 border-transparent focus:border-emerald-500/30 focus:bg-white rounded-2xl py-4 pl-8 pr-4 text-slate-800 font-bold placeholder:text-slate-300 outline-none transition-all"
-                    />
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Amount</label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                      <input
+                        type="number"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        disabled={isSubmitting}
+                        placeholder="0.00"
+                        className="w-full bg-slate-50 border-2 border-transparent focus:border-emerald-500/30 focus:bg-white rounded-2xl py-4 pl-8 pr-4 text-slate-800 font-bold placeholder:text-slate-300 outline-none transition-all"
+                      />
+                    </div>
                   </div>
+
+                  {paymentMethod === 'mpesa' && (
+                    <div className="animate-in slide-in-from-top-4 duration-300">
+                      <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">M-Pesa Phone Number</label>
+                      <div className="relative">
+                        <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
+                        <input
+                          type="tel"
+                          value={phoneNumber}
+                          onChange={(e) => setPhoneNumber(e.target.value)}
+                          disabled={isSubmitting}
+                          placeholder="254..."
+                          className="w-full bg-slate-50 border-2 border-transparent focus:border-emerald-500/30 focus:bg-white rounded-2xl py-4 pl-12 pr-4 text-slate-800 font-bold placeholder:text-slate-300 outline-none transition-all"
+                        />
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-2 ml-1 italic">Format: 254XXXXXXXXX or 0XXXXXXXXX</p>
+                    </div>
+                  )}
                 </div>
 
                 <button
-                  disabled={isSubmitting || !amount || parseFloat(amount) <= 0}
+                  disabled={isSubmitting || !amount || parseFloat(amount) <= 0 || (paymentMethod === 'mpesa' && !phoneNumber)}
                   onClick={async () => {
                     setIsSubmitting(true);
                     setError('');
+                    setSuccessMessage('');
                     try {
-                      await updateBalance(parseFloat(amount));
-                      setShowTopup(false);
-                      setAmount('');
+                      if (paymentMethod === 'card') {
+                        await updateBalance(parseFloat(amount));
+                        setSuccessMessage('Balance updated successfully!');
+                        setTimeout(() => setShowTopup(false), 2000);
+                        setAmount('');
+                      } else {
+                        const response = await api.post('/mpesa/stkpush', {
+                          amount: parseFloat(amount),
+                          phoneNumber
+                        });
+                        setSuccessMessage(response.data.message || 'Check your phone for the STK Push!');
+                        // Don't close immediately for M-Pesa so they can read instructions
+                        setTimeout(() => {
+                          setShowTopup(false);
+                          setSuccessMessage('');
+                        }, 5000);
+                        setAmount('');
+                      }
                     } catch (err: any) {
-                      setError(err.response?.data?.error || 'Failed to top up balance');
+                      setError(err.response?.data?.error || 'Failed to initiate payment');
                     } finally {
                       setIsSubmitting(false);
                     }
@@ -237,8 +318,8 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
                     <>
-                      <Plus className="w-5 h-5" />
-                      <span>Top Up Now</span>
+                      {paymentMethod === 'mpesa' ? <Smartphone className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+                      <span>{paymentMethod === 'mpesa' ? 'Pay with M-Pesa' : 'Top Up Now'}</span>
                     </>
                   )}
                 </button>

@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { 
   User, Calendar, Heart, Settings, Bell, CreditCard, 
   MapPin, Clock, QrCode, Download, Share2, Star,
-  Ticket, Gift, Plus, Wallet
+  Ticket, Gift, Plus, Wallet, Smartphone, CheckCircle2, Loader2
 } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import { useEvents } from '../context/EventContext';
+import api from '../services/api';
 import { Link } from 'react-router-dom';
 
 const ProfilePage: React.FC = () => {
@@ -14,6 +15,10 @@ const ProfilePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('tickets');
   const [showAddFunds, setShowAddFunds] = useState(false);
   const [fundAmount, setFundAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'mpesa'>('mpesa');
+  const [mpesaPhone, setMpesaPhone] = useState('');
+  const [stkPushStatus, setStkPushStatus] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [profileData, setProfileData] = useState({
     name: user?.name || '',
@@ -55,12 +60,47 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleAddFunds = () => {
+  const handleAddFunds = async () => {
     const amount = parseFloat(fundAmount);
-    if (amount > 0) {
-      updateBalance(amount);
-      setFundAmount('');
-      setShowAddFunds(false);
+    if (!amount || amount <= 0) {
+      setStkPushStatus('Please enter a valid amount.');
+      return;
+    }
+
+    if (paymentMethod === 'mpesa' && !mpesaPhone) {
+      setStkPushStatus('Please enter your phone number.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setStkPushStatus('Processing...');
+
+    try {
+      if (paymentMethod === 'card') {
+        await updateBalance(amount);
+        setStkPushStatus('Balance updated successfully!');
+        setTimeout(() => {
+          setShowAddFunds(false);
+          setStkPushStatus('');
+          setFundAmount('');
+        }, 2000);
+      } else {
+        const res = await api.post('/mpesa/stkpush', {
+          amount,
+          phoneNumber: mpesaPhone
+        });
+        setStkPushStatus(res.data.message || 'Check your phone for the STK Push!');
+        setTimeout(() => {
+          setShowAddFunds(false);
+          setStkPushStatus('');
+          setFundAmount('');
+          setMpesaPhone('');
+        }, 5000);
+      }
+    } catch (err: any) {
+      setStkPushStatus(err.response?.data?.error || 'Failed to initiate payment');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -141,47 +181,144 @@ const ProfilePage: React.FC = () => {
 
         {/* Add Funds Modal */}
         {showAddFunds && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-3xl p-8 max-w-md w-full mx-4">
-              <h2 className="text-2xl font-bold text-gray-800 mb-6">Add Funds</h2>
-              <div className="space-y-4 mb-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Amount
-                  </label>
-                  <input
-                    type="number"
-                    value={fundAmount}
-                    onChange={(e) => setFundAmount(e.target.value)}
-                    placeholder="Enter amount"
-                    className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
-                  />
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-[2rem] shadow-2xl max-w-md w-full relative overflow-hidden animate-in zoom-in-95 duration-300">
+              <div className="p-8">
+                <div className="flex items-center justify-between mb-8">
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-800">Add Funds</h2>
+                    <p className="text-slate-500 text-sm mt-1">Select your preferred payment method</p>
+                  </div>
+                  <button 
+                    onClick={() => !isSubmitting && setShowAddFunds(false)}
+                    disabled={isSubmitting}
+                    className="p-2 hover:bg-slate-100 rounded-xl transition-colors text-slate-400"
+                  >
+                    <Plus className="w-6 h-6 rotate-45" />
+                  </button>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
-                  {[25, 50, 100].map((amount) => (
-                    <button
-                      key={amount}
-                      onClick={() => setFundAmount(amount.toString())}
-                      className="py-2 px-4 bg-gray-100 hover:bg-emerald-100 rounded-xl transition-colors"
-                    >
-                      ${amount}
-                    </button>
-                  ))}
+
+                {stkPushStatus && (
+                  <div className={`mb-6 p-4 rounded-2xl text-sm font-medium flex items-center space-x-2 animate-in slide-in-from-top-2 ${
+                    stkPushStatus.includes('Failed') || stkPushStatus.includes('Please') || stkPushStatus.includes('error') 
+                      ? 'bg-red-50 text-red-600' 
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}>
+                    {stkPushStatus.includes('successfully') || stkPushStatus.includes('Check your phone') ? (
+                      <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                    ) : null}
+                    <span>{stkPushStatus}</span>
+                  </div>
+                )}
+
+                <div className="space-y-6">
+                  {/* Payment Method Toggle */}
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Payment Method</label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        onClick={() => setPaymentMethod('mpesa')}
+                        disabled={isSubmitting}
+                        className={`
+                          flex items-center justify-center space-x-2 py-4 rounded-2xl font-semibold transition-all border-2
+                          ${paymentMethod === 'mpesa'
+                            ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20'
+                            : 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'
+                          }
+                        `}
+                      >
+                        <Smartphone className="w-5 h-5" />
+                        <span>M-Pesa</span>
+                      </button>
+                      <button
+                        onClick={() => setPaymentMethod('card')}
+                        disabled={isSubmitting}
+                        className={`
+                          flex items-center justify-center space-x-2 py-4 rounded-2xl font-semibold transition-all border-2
+                          ${paymentMethod === 'card'
+                            ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20'
+                            : 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'
+                          }
+                        `}
+                      >
+                        <CreditCard className="w-5 h-5" />
+                        <span>Card</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick Select */}
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Quick Select</label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {[10, 50, 100].map((amount) => (
+                        <button
+                          key={amount}
+                          onClick={() => setFundAmount(amount.toString())}
+                          disabled={isSubmitting}
+                          className={`
+                            py-3 rounded-xl font-semibold transition-all border-2
+                            ${fundAmount === amount.toString()
+                              ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20'
+                              : 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'
+                            }
+                          `}
+                        >
+                          ${amount}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Amount</label>
+                      <div className="relative">
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                        <input
+                          type="number"
+                          value={fundAmount}
+                          onChange={(e) => setFundAmount(e.target.value)}
+                          disabled={isSubmitting}
+                          placeholder="0.00"
+                          className="w-full bg-slate-50 border-2 border-transparent focus:border-emerald-500/30 focus:bg-white rounded-2xl py-4 pl-8 pr-4 text-slate-800 font-bold placeholder:text-slate-300 outline-none transition-all"
+                        />
+                      </div>
+                    </div>
+
+                    {paymentMethod === 'mpesa' && (
+                      <div className="animate-in slide-in-from-top-4 duration-300">
+                        <label className="block text-sm font-medium text-slate-700 mb-3 ml-1">Safaricom Phone Number</label>
+                        <div className="relative">
+                          <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
+                          <input
+                            type="tel"
+                            value={mpesaPhone}
+                            onChange={(e) => setMpesaPhone(e.target.value)}
+                            disabled={isSubmitting}
+                            placeholder="254..."
+                            className="w-full bg-slate-50 border-2 border-transparent focus:border-emerald-500/30 focus:bg-white rounded-2xl py-4 pl-12 pr-4 text-slate-800 font-bold placeholder:text-slate-300 outline-none transition-all"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={handleAddFunds}
+                    disabled={isSubmitting || !fundAmount || parseFloat(fundAmount) <= 0 || (paymentMethod === 'mpesa' && !mpesaPhone)}
+                    className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold py-4 rounded-2xl shadow-xl shadow-emerald-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:scale-100 flex items-center justify-center space-x-2"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <>
+                        {paymentMethod === 'mpesa' ? <Smartphone className="w-5 h-5" /> : <Plus className="w-4 h-4" />}
+                        <span>{paymentMethod === 'mpesa' ? 'Pay with M-Pesa' : 'Top Up Now'}</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-              </div>
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => setShowAddFunds(false)}
-                  className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-2xl font-semibold hover:bg-gray-200 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleAddFunds}
-                  className="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-2xl font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all"
-                >
-                  Add Funds
-                </button>
               </div>
             </div>
           </div>
