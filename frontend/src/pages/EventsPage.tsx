@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDebounce } from '../hooks/useDebounce';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
-import { Search, Calendar, MapPin, Star, Heart, Plus, XCircle, Trash2 } from 'lucide-react';
+import { Search, Calendar, MapPin, Star, Heart, Plus, XCircle, Trash2, Map, List } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useEvents } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
+import EventMap from '../components/EventMap';
 
 const PRICE_RANGES: Record<string, { price_min?: number; price_max?: number }> = {
   'all':     {},
@@ -26,6 +27,7 @@ const EventsPage: React.FC = () => {
   const [priceRange, setPriceRange] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
   const [sortBy, setSortBy] = useState('date-desc');
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
 
   // Modal & form state for "Host Event"
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -223,6 +225,31 @@ const EventsPage: React.FC = () => {
             </button>
           )}
         </div>
+        <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-xl">
+          <button
+            onClick={() => setViewMode('list')}
+            className={`px-3 py-2 rounded-lg flex items-center space-x-2 text-sm font-medium transition-all ${
+              viewMode === 'list' 
+                ? 'bg-white text-emerald-600 shadow-sm' 
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <List className="w-4 h-4" />
+            <span>List</span>
+          </button>
+          <button
+            onClick={() => setViewMode('map')}
+            className={`px-3 py-2 rounded-lg flex items-center space-x-2 text-sm font-medium transition-all ${
+              viewMode === 'map' 
+                ? 'bg-white text-emerald-600 shadow-sm' 
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <Map className="w-4 h-4" />
+            <span>Map</span>
+          </button>
+        </div>
+
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
@@ -236,8 +263,12 @@ const EventsPage: React.FC = () => {
         </select>
       </div>
 
-      {/* Events Grid */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* View Rendering */}
+      {viewMode === 'map' ? (
+        <EventMap events={pagedEvents} />
+      ) : (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+
         {pagedEvents.map((event) => (
           <div
             key={event.id}
@@ -318,6 +349,7 @@ const EventsPage: React.FC = () => {
           </div>
         ))}
       </div>
+      )}
 
       {/* Infinite scroll sentinel + bottom feedback */}
       {/*
