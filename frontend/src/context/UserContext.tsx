@@ -23,6 +23,8 @@ interface Booking {
   eventDate: string;
   eventTime: string;
   venue: string;
+  description?: string;
+  location?: string;
   image: string;
   seats: string[];
   totalPrice: number;
