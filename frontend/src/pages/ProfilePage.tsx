@@ -8,6 +8,8 @@ import { useUser } from '../context/UserContext';
 import { useEvents } from '../context/EventContext';
 import api from '../services/api';
 import { Link } from 'react-router-dom';
+import AddToCalendar from '../components/AddToCalendar';
+import { Event } from '../context/EventContext';
 
 const ProfilePage: React.FC = () => {
   const { user, bookings, favorites, updateBalance, updateProfile } = useUser();
@@ -391,11 +393,31 @@ const ProfilePage: React.FC = () => {
                                 <span className="text-sm text-gray-600">#{booking.qrCode}</span>
                               </div>
                               <div className="flex space-x-2">
-                                <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow">
-                                  <Download className="w-4 h-4 text-gray-600" />
+                                <AddToCalendar 
+                                  event={{
+                                    title: booking.eventTitle,
+                                    description: booking.description || '',
+                                    date: booking.eventDate,
+                                    time: booking.eventTime,
+                                    venue: booking.venue,
+                                    location: booking.location || '',
+                                    id: booking.eventId,
+                                    category: '',
+                                    price: 0,
+                                    rating: 0,
+                                    image: booking.image,
+                                    status: 'approved',
+                                    has_assigned_seats: false,
+                                    capacity: 100,
+                                    available_seats: 100,
+                                    extras: []
+                                  } as Event} 
+                                />
+                                <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow text-emerald-600 border border-emerald-200 ml-2">
+                                  <Download className="w-4 h-4" />
                                 </button>
-                                <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow">
-                                  <Share2 className="w-4 h-4 text-gray-600" />
+                                <button className="p-2 bg-white rounded-xl hover:shadow-md transition-shadow text-emerald-600 border border-emerald-200">
+                                  <Share2 className="w-4 h-4" />
                                 </button>
                               </div>
                             </div>
