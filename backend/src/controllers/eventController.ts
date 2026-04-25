@@ -139,3 +139,21 @@ export const updateStatus = async (req: AuthRequest, res: Response, next: NextFu
   }
 };
 
+export const getRecommendedEvents = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseInt(req.params.id);
+    const limit = parseInt(req.query.limit as string) || 3;
+    
+    // Check if event exists
+    const event = await eventModel.getEventById(id);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    const recommended = await eventModel.getRecommendedEvents(id, limit);
+    res.json(recommended);
+  } catch (error) {
+    next(error);
+  }
+};
+
