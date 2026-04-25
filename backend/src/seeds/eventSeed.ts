@@ -13,6 +13,8 @@ const events = [
     price: 45,
     rating: 4.5,
     has_assigned_seats: true,
+    latitude: 40.7812,
+    longitude: -73.9665,
   },
   {
     title: 'Tech Conference 2024',
@@ -25,6 +27,8 @@ const events = [
     category: 'Conference',
     price: 120,
     rating: 4.8,
+    latitude: 37.7842,
+    longitude: -122.4016,
   },
   {
     title: 'Broadway Show',
@@ -37,6 +41,8 @@ const events = [
     category: 'Theater',
     price: 85,
     rating: 4.7,
+    latitude: 40.7590,
+    longitude: -73.9845,
   },
   {
     title: 'Jazz Night',
@@ -49,6 +55,8 @@ const events = [
     category: 'Music',
     price: 35,
     rating: 4.8,
+    latitude: 40.7309,
+    longitude: -74.0007,
   },
   {
     title: 'Stand-up Comedy',
@@ -61,6 +69,8 @@ const events = [
     category: 'Comedy',
     price: 25,
     rating: 4.6,
+    latitude: 41.8781,
+    longitude: -87.6298,
   },
   {
     title: 'Art Exhibition',
@@ -73,6 +83,8 @@ const events = [
     category: 'Art',
     price: 15,
     rating: 4.9,
+    latitude: 34.0522,
+    longitude: -118.2437,
   },
   {
     title: 'Food Festival',
@@ -85,6 +97,8 @@ const events = [
     category: 'Food',
     price: 20,
     rating: 4.7,
+    latitude: 30.2672,
+    longitude: -97.7431,
   },
 ];
 
@@ -104,8 +118,8 @@ async function seed() {
 
     for (const event of events) {
       const result = await client.query(
-        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, status, has_assigned_seats, capacity, available_seats) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) 
+        `INSERT INTO events (title, description, date, time, venue, location, image, category, price, rating, status, has_assigned_seats, capacity, available_seats, latitude, longitude) 
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) 
          RETURNING id`,
         [
           event.title,
@@ -121,7 +135,9 @@ async function seed() {
           'approved',
           event.has_assigned_seats || false,
           100,
-          100
+          100,
+          event.latitude,
+          event.longitude
         ]
       );
       const eventId = result.rows[0].id;
