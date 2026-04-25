@@ -5,6 +5,7 @@ import { authenticateToken, authorizeAdmin, optionalAuthenticate } from '../midd
 const router = Router();
 
 router.get('/', optionalAuthenticate as any, eventController.getEvents);
+router.get('/:id/recommended', eventController.getRecommendedEvents);
 router.get('/:id', eventController.getEvent);
 router.post('/', authenticateToken as any, eventController.addEvent);
 router.put('/:id', authenticateToken as any, eventController.updateEvent as any);
