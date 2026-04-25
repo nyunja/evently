@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { useEvents } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
+import AddToCalendar from '../components/AddToCalendar';
+import api from '../services/api';
 
 const EventDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -17,6 +19,7 @@ const EventDetailPage: React.FC = () => {
   const [ticketQuantity, setTicketQuantity] = useState(1);
   const [selectedExtras, setSelectedExtras] = useState<{ [key: string]: number }>({});
   const [loading, setLoading] = useState(true);
+  const [recommendedEvents, setRecommendedEvents] = useState<any[]>([]);
 
   useEffect(() => {
     const loadEvent = async () => {
@@ -26,7 +29,20 @@ const EventDetailPage: React.FC = () => {
         setLoading(false);
       }
     };
+    
+    const loadRecommendations = async () => {
+      if (id) {
+        try {
+          const res = await api.get(`/events/${id}/recommended?limit=3`);
+          setRecommendedEvents(res.data);
+        } catch (error) {
+          console.error("Failed to load recommendations", error);
+        }
+      }
+    };
+
     loadEvent();
+    loadRecommendations();
   }, [id]);
 
   // Derived data — evaluated every render but safely guarded inside useMemo
@@ -51,11 +67,6 @@ const EventDetailPage: React.FC = () => {
   }
 
   const event = eventDetails;
-
-  const { events } = useEvents();
-  const relatedEvents = events
-    .filter(e => e.category === eventDetails?.category && e.id !== id)
-    .slice(0, 3);
 
   const handleSeatClick = (seatLabel: string) => {
     const seat = seatsByLabel[seatLabel];
@@ -169,9 +180,12 @@ const EventDetailPage: React.FC = () => {
                 <div>
                   <h3 className="text-xl font-bold text-gray-800 mb-4">Event Details</h3>
                   <div className="space-y-3">
-                    <div className="flex items-center space-x-3 text-gray-600">
-                      <Calendar className="w-5 h-5" />
-                      <span>{event.date}, {event.time}</span>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3 text-gray-600">
+                        <Calendar className="w-5 h-5" />
+                        <span>{event.date}, {event.time}</span>
+                      </div>
+                      <AddToCalendar event={event} />
                     </div>
                     <div className="flex items-center space-x-3 text-gray-600">
                       <MapPin className="w-5 h-5" />
@@ -297,10 +311,11 @@ const EventDetailPage: React.FC = () => {
             )}
 
             {/* Related Events */}
-            <div className="bg-white rounded-3xl p-8 shadow-lg">
-              <h3 className="text-xl font-bold text-gray-800 mb-6">You Might Also Like</h3>
-              <div className="grid md:grid-cols-3 gap-6">
-                {relatedEvents.map((relatedEvent) => (
+            {recommendedEvents.length > 0 && (
+              <div className="bg-white rounded-3xl p-8 shadow-lg">
+                <h3 className="text-xl font-bold text-gray-800 mb-6">You Might Also Like</h3>
+                <div className="grid md:grid-cols-3 gap-6">
+                  {recommendedEvents.map((relatedEvent) => (
                   <Link
                     key={relatedEvent.id}
                     to={`/events/${relatedEvent.id}`}
@@ -331,6 +346,7 @@ const EventDetailPage: React.FC = () => {
                 ))}
               </div>
             </div>
+            )}
           </div>
 
           {/* Right Column - Booking Panel */}
