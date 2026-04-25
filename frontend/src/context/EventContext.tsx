@@ -22,6 +22,8 @@ export interface Event {
   organizer_avatar?: string;
   extras?: any[];
   seats?: any[];
+  latitude?: number;
+  longitude?: number;
 }
 
 interface EventContextType {
