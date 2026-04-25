@@ -19,6 +19,8 @@ export interface Event {
   organizer_id?: number;
   organizer_name?: string;
   organizer_avatar?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface EventExtra {
@@ -237,6 +239,8 @@ export const createEvent = async (event: Omit<Event, 'id' | 'status'> & { status
     capacity = 100,
     available_seats = 100,
     extras = [],
+    latitude,
+    longitude,
   } = event;
 
   const client = await db.pool.connect();
@@ -248,14 +252,14 @@ export const createEvent = async (event: Omit<Event, 'id' | 'status'> & { status
       `INSERT INTO events (
         title, description, date, time, venue, location, image, 
         category, price, rating, organizer_id, status, 
-        has_assigned_seats, capacity, available_seats
+        has_assigned_seats, capacity, available_seats, latitude, longitude
       ) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) 
        RETURNING *`,
       [
         title, description, date, time, venue, location, image,
         category, price, rating, organizer_id, status,
-        has_assigned_seats, capacity, available_seats
+        has_assigned_seats, capacity, available_seats, latitude, longitude
       ]
     );
     const newEvent = eventResult.rows[0];
@@ -326,5 +330,68 @@ export const updateEventStatus = async (id: number, status: string): Promise<Eve
     [id, status]
   );
   return result.rows[0] || null;
+};
+
+export const getRecommendedEvents = async (eventId: number, limit: number = 3): Promise<Event[]> => {
+  // Collaborative Filtering (Item-based)
+  // Find users who interacted with THIS event (booked or favorited)
+  // Then find OTHER upcoming events those users also interacted with.
+  // Rank by frequency (how many shared users).
+  const query = `
+    WITH event_users AS (
+      SELECT DISTINCT user_id FROM bookings WHERE event_id = $1
+      UNION
+      SELECT DISTINCT user_id FROM favorites WHERE event_id = $1
+    ),
+    recommended_candidates AS (
+      SELECT e.id, COUNT(DISTINCT u.user_id) as shared_users
+      FROM events e
+      JOIN (
+        SELECT user_id, event_id FROM bookings
+        UNION
+        SELECT user_id, event_id FROM favorites
+      ) u ON e.id = u.event_id
+      WHERE u.user_id IN (SELECT user_id FROM event_users)
+        AND e.id != $1
+        AND e.status = 'approved'
+        AND e.date::date >= CURRENT_DATE
+      GROUP BY e.id
+      ORDER BY shared_users DESC
+      LIMIT $2
+    )
+    SELECT e.*, c.shared_users
+    FROM recommended_candidates c
+    JOIN events e ON c.id = e.id
+    ORDER BY c.shared_users DESC;
+  `;
+
+  const result = await db.query(query, [eventId, limit]);
+  
+  // Fallback: If not enough collaborative data, fill with events in the same category
+  if (result.rows.length < limit) {
+    const remaining = limit - result.rows.length;
+    const excludeIds = [$1, ...result.rows.map(r => r.id)];
+    
+    // Find category of target event
+    const targetEventResult = await db.query('SELECT category FROM events WHERE id = $1', [eventId]);
+    const category = targetEventResult.rows[0]?.category;
+
+    if (category) {
+      const fallbackQuery = `
+        SELECT e.* 
+        FROM events e
+        WHERE e.category = $1
+          AND e.id != ALL($2)
+          AND e.status = 'approved'
+          AND e.date::date >= CURRENT_DATE
+        ORDER BY e.rating DESC, e.date ASC
+        LIMIT $3
+      `;
+      const fallbackResult = await db.query(fallbackQuery, [category, excludeIds, remaining]);
+      return [...result.rows, ...fallbackResult.rows];
+    }
+  }
+
+  return result.rows;
 };
 
