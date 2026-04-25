@@ -98,6 +98,8 @@ export const getBookingsByUserId = async (userId: number) => {
       e.date as "eventDate", 
       e.time as "eventTime", 
       e.venue, 
+      e.location,
+      e.description,
       e.image as image,
       b.is_checked_in as "isCheckedIn",
       (SELECT array_agg(seat_label) FROM event_seats WHERE booking_id = b.id) as seats
