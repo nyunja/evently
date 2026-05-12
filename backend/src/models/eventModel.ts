@@ -370,7 +370,7 @@ export const getRecommendedEvents = async (eventId: number, limit: number = 3): 
   // Fallback: If not enough collaborative data, fill with events in the same category
   if (result.rows.length < limit) {
     const remaining = limit - result.rows.length;
-    const excludeIds = [$1, ...result.rows.map(r => r.id)];
+    const excludeIds = [eventId, ...result.rows.map(r => r.id)];
     
     // Find category of target event
     const targetEventResult = await db.query('SELECT category FROM events WHERE id = $1', [eventId]);
