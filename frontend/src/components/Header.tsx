@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Menu, Bell, QrCode } from 'lucide-react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce';
+import { useUser } from '../context/UserContext';
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -12,6 +13,16 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 500);
+  const { user } = useUser();
+
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
 
   // Clear search whenever the user navigates away from /events
   useEffect(() => {
@@ -65,24 +76,46 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         </form>
 
         <div className="flex items-center space-x-2 lg:space-x-4 ml-2">
-          {/* Easy scan button */}
-          <div className="hidden xl:flex items-center space-x-2 px-4 py-3 bg-gray-50/80 backdrop-blur-sm rounded-2xl">
-            <QrCode className="w-5 h-5 text-gray-600" />
-            <span className="text-sm font-medium text-gray-600">Easy scan</span>
-          </div>
-          
-          {/* Notification */}
-          <button className="relative p-2 lg:p-3 rounded-2xl hover:bg-gray-100/80 transition-colors">
-            <Bell className="w-5 h-5 lg:w-6 h-6 text-gray-600" />
-            <span className="absolute -top-1 -right-1 w-5 h-5 lg:w-6 lg:h-6 bg-emerald-500 text-white text-[10px] lg:text-xs rounded-full flex items-center justify-center font-semibold shadow-lg">
-              3
-            </span>
-          </button>
+          {user ? (
+            <>
+              {/* Easy scan button */}
+              <div className="hidden xl:flex items-center space-x-2 px-4 py-3 bg-gray-50/80 backdrop-blur-sm rounded-2xl">
+                <QrCode className="w-5 h-5 text-gray-600" />
+                <span className="text-sm font-medium text-gray-600">Easy scan</span>
+              </div>
+              
+              {/* Notification */}
+              <button className="relative p-2 lg:p-3 rounded-2xl hover:bg-gray-100/80 transition-colors">
+                <Bell className="w-5 h-5 lg:w-6 h-6 text-gray-600" />
+                <span className="absolute -top-1 -right-1 w-5 h-5 lg:w-6 lg:h-6 bg-emerald-500 text-white text-[10px] lg:text-xs rounded-full flex items-center justify-center font-semibold shadow-lg">
+                  3
+                </span>
+              </button>
 
-          {/* Profile */}
-          <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center shadow-lg">
-            <span className="text-white font-semibold">N</span>
-          </div>
+              {/* Profile */}
+              <div 
+                onClick={() => navigate('/profile')}
+                className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center shadow-lg cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                <span className="text-white font-semibold">{getInitials(user.name)}</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center space-x-2">
+              <Link
+                to="/login"
+                className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 transition-colors"
+              >
+                Log In
+              </Link>
+              <Link
+                to="/register"
+                className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-semibold rounded-2xl hover:from-emerald-600 hover:to-teal-700 transition-all shadow-md active:scale-95"
+              >
+                Sign Up
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </header>

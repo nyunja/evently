@@ -10,7 +10,7 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { user, updateBalance } = useUser();
+  const { user, updateBalance, logout } = useUser();
   const location = useLocation();
   const [showTopup, setShowTopup] = useState(false);
   const [amount, setAmount] = useState('');
@@ -23,14 +23,13 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const navItems = [
     { icon: Home, label: 'Home', path: '/' },
     { icon: Calendar, label: 'Events', path: '/events' },
-    { icon: Heart, label: 'Favorites', path: '/favorites' },
-    { icon: User, label: 'Profile', path: '/profile' },
-    { icon: Shield, label: 'Admin', path: '/admin' },
-  ];
-
-  const bottomItems = [
-    { icon: Settings, label: 'Settings', path: '/settings' },
-    { icon: LogOut, label: 'Logout', path: '/logout' },
+    ...(user ? [
+      { icon: Heart, label: 'Favorites', path: '/favorites' },
+      { icon: User, label: 'Profile', path: '/profile' }
+    ] : []),
+    ...(user && user.role === 'admin' ? [
+      { icon: Shield, label: 'Admin', path: '/admin' }
+    ] : [])
   ];
 
   return (
@@ -68,43 +67,70 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             </button>
           </div>
 
-          {/* User Profile Card */}
-          <div className="bg-gradient-to-br from-emerald-400 to-teal-500 rounded-3xl p-6 mb-8 text-white shadow-lg overflow-hidden relative group">
-            <div className="flex items-center space-x-4 mb-4 relative z-10">
-              <div className="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center overflow-hidden border-2 border-white/30">
-                {user?.avatar ? (
-                  <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
-                ) : (
-                  <User className="w-7 h-7" />
-                )}
+          {/* Profile Card */}
+          {user ? (
+            <div className="bg-gradient-to-br from-emerald-400 to-teal-500 rounded-3xl p-6 mb-8 text-white shadow-lg overflow-hidden relative group">
+              <div className="flex items-center space-x-4 mb-4 relative z-10">
+                <div className="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center overflow-hidden border-2 border-white/30">
+                  {user.avatar ? (
+                    <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-7 h-7" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-lg truncate">Hello,</p>
+                  <p className="text-emerald-100 opacity-90 truncate font-medium">
+                    {user.name.split(' ')[0]}!
+                  </p>
+                </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-lg truncate">Hello,</p>
-                <p className="text-emerald-100 opacity-90 truncate font-medium">
-                  {user?.name?.split(' ')[0] || 'Guest'}!
-                </p>
+              
+              <div className="flex items-center justify-between relative z-10">
+                <div>
+                  <p className="text-emerald-100 opacity-90 text-xs uppercase tracking-wider font-semibold">Balance</p>
+                  <p className="text-2xl font-bold tracking-tight">
+                    ${user.balance !== undefined ? Number(user.balance).toFixed(2) : '0.00'}
+                  </p>
+                </div>
+                <button 
+                  onClick={() => setShowTopup(true)}
+                  className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all hover:scale-110 shadow-lg active:scale-95"
+                >
+                  <Plus className="w-6 h-6" />
+                </button>
               </div>
-            </div>
-            
-            <div className="flex items-center justify-between relative z-10">
-              <div>
-                <p className="text-emerald-100 opacity-90 text-xs uppercase tracking-wider font-semibold">Balance</p>
-                <p className="text-2xl font-bold tracking-tight">
-                  ${user?.balance !== undefined ? Number(user.balance).toFixed(2) : '0.00'}
-                </p>
-              </div>
-              <button 
-                onClick={() => setShowTopup(true)}
-                className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all hover:scale-110 shadow-lg active:scale-95"
-              >
-                <Plus className="w-6 h-6" />
-              </button>
-            </div>
 
-            {/* Decorative circles */}
-            <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-            <div className="absolute -left-4 -top-4 w-24 h-24 bg-emerald-300/20 rounded-full blur-xl pointer-events-none" />
-          </div>
+              {/* Decorative circles */}
+              <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+              <div className="absolute -left-4 -top-4 w-24 h-24 bg-emerald-300/20 rounded-full blur-xl pointer-events-none" />
+            </div>
+          ) : (
+            <div className="bg-gradient-to-br from-slate-700 to-slate-800 rounded-3xl p-6 mb-8 text-white shadow-lg overflow-hidden relative group">
+              <div className="flex items-center space-x-4 mb-4 relative z-10">
+                <div className="w-14 h-14 bg-white/10 backdrop-blur-sm rounded-full flex items-center justify-center overflow-hidden border-2 border-white/20">
+                  <User className="w-7 h-7 text-slate-300" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-base truncate text-slate-300">Welcome Guest</p>
+                  <p className="text-slate-400 text-xs mt-0.5">Log in to book events</p>
+                </div>
+              </div>
+              
+              <div className="relative z-10">
+                <Link
+                  to="/login"
+                  onClick={onClose}
+                  className="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-2xl flex items-center justify-center shadow-lg transition-all active:scale-95 text-sm"
+                >
+                  Sign In to Account
+                </Link>
+              </div>
+
+              {/* Decorative circles */}
+              <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+            </div>
+          )}
 
           {/* Navigation */}
           <nav className="flex-1">
@@ -134,27 +160,39 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           </nav>
 
           {/* Bottom Navigation */}
-          <div className="border-t border-gray-200/50 pt-6">
-            <ul className="space-y-2">
-              {bottomItems.map((item) => (
-                <li key={item.path}>
+          {user && (
+            <div className="border-t border-gray-200/50 pt-6">
+              <ul className="space-y-2">
+                <li>
                   <Link
-                    to={item.path}
+                    to="/settings"
                     className="flex items-center space-x-3 px-4 py-4 rounded-2xl text-gray-600 hover:bg-gray-100/80 hover:text-gray-800 transition-colors"
                     onClick={onClose}
                   >
-                    <item.icon className="w-5 h-5" />
-                    <span className="font-medium">{item.label}</span>
+                    <Settings className="w-5 h-5" />
+                    <span className="font-medium">Settings</span>
                   </Link>
                 </li>
-              ))}
-            </ul>
-          </div>
+                <li>
+                  <button
+                    onClick={() => {
+                      logout();
+                      onClose();
+                    }}
+                    className="w-full flex items-center space-x-3 px-4 py-4 rounded-2xl text-gray-600 hover:bg-red-50 hover:text-red-600 transition-colors text-left"
+                  >
+                    <LogOut className="w-5 h-5" />
+                    <span className="font-medium">Logout</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Top-up Modal */}
-      {showTopup && (
+      {showTopup && user && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <div 
             className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300"
