@@ -9,6 +9,7 @@ import { useEvents } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
 import AddToCalendar from '../components/AddToCalendar';
 import api from '../services/api';
+import { DetailSkeleton } from '../components/Skeleton';
 
 const EventDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -59,11 +60,7 @@ const EventDetailPage: React.FC = () => {
   }, [seats]);
 
   if (loading || !eventDetails) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
-      </div>
-    );
+    return <DetailSkeleton />;
   }
 
   const event = eventDetails;

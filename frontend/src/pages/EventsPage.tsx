@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useEvents } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
 import EventMap from '../components/EventMap';
+import { CardSkeleton } from '../components/Skeleton';
 
 const PRICE_RANGES: Record<string, { price_min?: number; price_max?: number }> = {
   'all':     {},
@@ -290,7 +291,13 @@ const EventsPage: React.FC = () => {
       </div>
 
       {/* View Rendering */}
-      {viewMode === 'map' ? (
+      {isFilterLoading ? (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((num) => (
+            <CardSkeleton key={num} />
+          ))}
+        </div>
+      ) : viewMode === 'map' ? (
         <EventMap events={pagedEvents} />
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -384,11 +391,12 @@ const EventsPage: React.FC = () => {
         A separate full-width loading overlay covers the initial / filter fetch.
       */}
       {hasMore && !isFilterLoading && (
-        <div ref={sentinelRef} className="py-4 flex justify-center">
+        <div ref={sentinelRef} className="py-8">
           {isFetchingMore && (
-            <div className="flex items-center gap-3 text-gray-500">
-              <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-              <span className="text-sm">Loading more events...</span>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((num) => (
+                <CardSkeleton key={num} />
+              ))}
             </div>
           )}
         </div>
@@ -397,16 +405,6 @@ const EventsPage: React.FC = () => {
       {/* Stable "all done" message — only once filter load is settled */}
       {!isFilterLoading && !hasMore && pagedEvents.length > 0 && (
         <p className="py-4 text-center text-sm text-gray-400">You've seen all events</p>
-      )}
-
-      {/* Filter / initial loading skeleton */}
-      {isFilterLoading && (
-        <div className="flex justify-center py-12">
-          <div className="flex items-center gap-3 text-gray-500">
-            <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            <span className="text-sm">Loading events...</span>
-          </div>
-        </div>
       )}
 
       {/* No Results */}

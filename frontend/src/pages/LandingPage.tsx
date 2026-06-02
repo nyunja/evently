@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useEvents } from '../context/EventContext';
 
+import { FeaturedSkeleton, CardSkeleton } from '../components/Skeleton';
+
 const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const { events, loading, error } = useEvents();
@@ -27,9 +29,32 @@ const LandingPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-        <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-gray-500 font-medium">Loading amazing events...</p>
+      <div className="space-y-8 animate-in fade-in duration-300">
+        {/* Featured Event Skeleton */}
+        <FeaturedSkeleton />
+
+        {/* Categories loading preview */}
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">Browse Categories</h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            {[1, 2, 3, 4, 5, 6].map((num) => (
+              <div key={num} className="bg-slate-200 h-28 rounded-2xl animate-pulse" />
+            ))}
+          </div>
+        </div>
+
+        {/* Upcoming Events Skeletons */}
+        <div>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold text-gray-800">Happening Soon</h2>
+            <div className="w-16 h-5 bg-slate-200 rounded animate-pulse" />
+          </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map((num) => (
+              <CardSkeleton key={num} />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
