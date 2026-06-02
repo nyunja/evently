@@ -35,18 +35,26 @@ const LandingPage: React.FC = () => {
   }
 
   if (error) {
+    const is404 = error.includes('404') || error.toLowerCase().includes('not found');
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4 px-4 text-center">
-        <div className="p-4 bg-red-100 rounded-full">
-          <Calendar className="w-8 h-8 text-red-600" />
+        <div className={`p-4 ${is404 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'} rounded-full`}>
+          <Calendar className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold text-gray-800">Oops! Something went wrong</h2>
-        <p className="text-gray-600 max-w-md">{error}</p>
+        <h2 className="text-xl font-bold text-gray-800">
+          {is404 ? 'No Events Scheduled Yet' : 'Oops! Something went wrong'}
+        </h2>
+        <p className="text-gray-500 max-w-md">
+          {is404 
+            ? "We couldn't find any upcoming events on the server. If this is a new deployment, the server might still be initializing or running database migrations." 
+            : error
+          }
+        </p>
         <button 
           onClick={() => window.location.reload()}
-          className="px-6 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors"
+          className="px-6 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors font-medium shadow-md active:scale-95"
         >
-          Try Again
+          {is404 ? 'Check for Events' : 'Try Again'}
         </button>
       </div>
     );

@@ -16,9 +16,35 @@ const PRICE_RANGES: Record<string, { price_min?: number; price_max?: number }> =
 };
 
 const EventsPage: React.FC = () => {
-  const { addEvent, fetchFilteredEvents, pagedEvents, nextCursor, hasMore, isFilterLoading, isFetchingMore } = useEvents();
+  const { addEvent, fetchFilteredEvents, pagedEvents, nextCursor, hasMore, isFilterLoading, isFetchingMore, error } = useEvents();
   const { user, favorites, toggleFavorite } = useUser();
   const location = useLocation();
+
+  if (error) {
+    const is404 = error.includes('404') || error.toLowerCase().includes('not found');
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4 px-4 text-center animate-in fade-in duration-300">
+        <div className={`p-4 ${is404 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'} rounded-full`}>
+          <Calendar className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-bold text-gray-800">
+          {is404 ? 'No Events Scheduled Yet' : 'Oops! Something went wrong'}
+        </h2>
+        <p className="text-gray-500 max-w-md">
+          {is404 
+            ? "We couldn't find any upcoming events on the server. If this is a new deployment, the server might still be initializing or running database migrations." 
+            : error
+          }
+        </p>
+        <button 
+          onClick={() => window.location.reload()}
+          className="px-6 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-colors font-medium shadow-md active:scale-95"
+        >
+          {is404 ? 'Check for Events' : 'Try Again'}
+        </button>
+      </div>
+    );
+  }
 
   // Filter & sort state
   const [searchTerm, setSearchTerm] = useState('');
