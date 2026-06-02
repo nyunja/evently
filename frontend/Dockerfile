@@ -3,29 +3,26 @@ FROM node:20-alpine AS build
 
 WORKDIR /app
 
-# Copy root workspace files
-COPY package.json package-lock.json ./
-# Copy frontend specific files
-COPY frontend/package.json ./frontend/
+# Copy frontend package file
+COPY package.json ./
 
 # Install dependencies
 RUN npm install
 
 # Copy frontend source
-COPY frontend/ ./frontend/
+COPY . .
 
 # Build frontend
-WORKDIR /app/frontend
 RUN npm run build
 
 # Serve Stage
 FROM nginx:alpine
 
 # Copy built files from build stage
-COPY --from=build /app/frontend/dist /usr/share/nginx/html
+COPY --from=build /app/dist /usr/share/nginx/html
 
 # Copy custom Nginx config
-COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 
