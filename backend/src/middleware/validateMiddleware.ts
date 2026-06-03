@@ -20,12 +20,14 @@ export const validateRequest = (schema: {
       return next();
     } catch (error) {
       if (error instanceof ZodError) {
+        const details = error.errors.map(err => ({
+          field: err.path.join('.'),
+          message: err.message
+        }));
+        const formattedErrors = details.map(d => `${d.field}: ${d.message}`).join(', ');
         return res.status(400).json({
-          error: 'Validation failed',
-          details: error.errors.map(err => ({
-            field: err.path.join('.'),
-            message: err.message
-          }))
+          error: `Validation failed: ${formattedErrors}`,
+          details
         });
       }
       return next(error);
