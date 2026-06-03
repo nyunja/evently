@@ -71,6 +71,17 @@ export const addEvent = async (req: AuthRequest, res: Response, next: NextFuncti
     };
 
     const newEvent = await eventModel.createEvent(eventData);
+
+    // Broadcast if auto-approved
+    if (newEvent.status === 'approved') {
+      try {
+        const { NotificationService } = await import('../services/notificationService.js');
+        await NotificationService.broadcastNewEvent(newEvent);
+      } catch (nsErr) {
+        console.error('Failed to broadcast new event:', nsErr);
+      }
+    }
+
     res.status(201).json(newEvent);
   } catch (error) {
     next(error);
@@ -131,6 +142,27 @@ export const updateStatus = async (req: AuthRequest, res: Response, next: NextFu
     const updatedEvent = await eventModel.updateEventStatus(id, status);
     if (!updatedEvent) {
       return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Send notifications to organizer and/or broadcast if approved
+    try {
+      const { NotificationService } = await import('../services/notificationService.js');
+      
+      // Notify organizer
+      if (updatedEvent.organizer_id) {
+        await NotificationService.sendNotification(updatedEvent.organizer_id, {
+          title: `Event ${status.charAt(0).toUpperCase() + status.slice(1)}`,
+          message: `Your event "${updatedEvent.title}" has been ${status}.`,
+          type: 'event'
+        });
+      }
+
+      // Broadcast to other users if newly approved
+      if (status === 'approved') {
+        await NotificationService.broadcastNewEvent(updatedEvent);
+      }
+    } catch (nsErr) {
+      console.error('Failed to handle event update notifications:', nsErr);
     }
     
     res.json(updatedEvent);

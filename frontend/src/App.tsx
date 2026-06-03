@@ -13,6 +13,7 @@ import RegisterPage from './pages/RegisterPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { EventProvider } from './context/EventContext';
 import { UserProvider } from './context/UserContext';
+import { NotificationProvider } from './context/NotificationContext';
 
 const AppContent = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -56,11 +57,13 @@ const AppContent = () => {
 function App() {
   return (
     <UserProvider>
-      <EventProvider>
-        <Router>
-          <AppContent />
-        </Router>
-      </EventProvider>
+      <NotificationProvider>
+        <EventProvider>
+          <Router>
+            <AppContent />
+          </Router>
+        </EventProvider>
+      </NotificationProvider>
     </UserProvider>
   );
 }

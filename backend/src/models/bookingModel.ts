@@ -144,7 +144,7 @@ export const createBooking = async (data: BookingWithReservationData) => {
 
     // 4. Lock event row
     const eventResult = await client.query(
-      'SELECT has_assigned_seats, capacity, available_seats FROM events WHERE id = $1 FOR UPDATE',
+      'SELECT title, has_assigned_seats, capacity, available_seats FROM events WHERE id = $1 FOR UPDATE',
       [reservation.event_id]
     );
     const event = eventResult.rows[0];
@@ -207,6 +207,19 @@ export const createBooking = async (data: BookingWithReservationData) => {
     );
 
     await client.query('COMMIT');
+
+    // Send async real-time notification
+    try {
+      const { NotificationService } = await import('../services/notificationService.js');
+      await NotificationService.sendNotification(data.userId, {
+        title: 'Booking Confirmed!',
+        message: `Your booking for "${event.title}" (${reservation.quantity} ticket(s)) has been confirmed. Code: ${booking.qrCode}`,
+        type: 'booking'
+      });
+    } catch (nsErr) {
+      console.error('Failed to send booking notification:', nsErr);
+    }
+
     return booking;
   } catch (error) {
     await client.query('ROLLBACK');

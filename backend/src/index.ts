@@ -10,6 +10,8 @@ import favoriteRoutes from './routes/favoriteRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import mpesaRoutes from './routes/mpesaRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import { NotificationService } from './services/notificationService.js';
 
 dotenv.config();
 
@@ -33,10 +35,13 @@ app.use('/api/favorites', favoriteRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/mpesa', mpesaRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Error Handling
 app.use(errorHandler);
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
 });
+
+NotificationService.init(server);

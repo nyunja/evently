@@ -1,8 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { Search, MapPin, Menu, Bell, QrCode } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, MapPin, Menu, Bell, QrCode, Ticket, Calendar, Info, Check, CheckSquare } from 'lucide-react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce';
 import { useUser } from '../context/UserContext';
+import { useNotification } from '../context/NotificationContext';
+
+const formatTimeAgo = (dateString: string) => {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return 'Yesterday';
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -14,6 +30,27 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 500);
   const { user } = useUser();
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotification();
+  const [showNotifications, setShowNotifications] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowNotifications(false);
+      }
+    };
+    if (showNotifications) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showNotifications]);
+
+  useEffect(() => {
+    setShowNotifications(false);
+  }, [location.pathname]);
 
   const getInitials = (name: string) => {
     return name
@@ -84,13 +121,100 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                 <span className="text-sm font-medium text-gray-600">Easy scan</span>
               </div>
               
-              {/* Notification */}
-              <button className="relative p-2 lg:p-3 rounded-2xl hover:bg-gray-100/80 transition-colors">
-                <Bell className="w-5 h-5 lg:w-6 h-6 text-gray-600" />
-                <span className="absolute -top-1 -right-1 w-5 h-5 lg:w-6 lg:h-6 bg-emerald-500 text-white text-[10px] lg:text-xs rounded-full flex items-center justify-center font-semibold shadow-lg">
-                  3
-                </span>
-              </button>
+              {/* Notification Bell with Dropdown */}
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  onClick={() => setShowNotifications(!showNotifications)}
+                  className={`relative p-2 lg:p-3 rounded-2xl transition-all duration-200 ${
+                    showNotifications ? 'bg-gray-100 text-emerald-600' : 'hover:bg-gray-100/80 text-gray-600'
+                  }`}
+                >
+                  <Bell className="w-5 h-5 lg:w-6 h-6" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 w-5 h-5 lg:w-6 lg:h-6 bg-rose-500 text-white text-[10px] lg:text-xs rounded-full flex items-center justify-center font-semibold shadow-lg animate-pulse">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {showNotifications && (
+                  <div className="absolute right-0 mt-3 w-80 lg:w-96 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-gray-100/80 z-50 overflow-hidden animate-slide-in">
+                    {/* Header */}
+                    <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-gray-50/50">
+                      <h3 className="font-semibold text-gray-900 text-sm lg:text-base">Notifications</h3>
+                      {unreadCount > 0 && (
+                        <button
+                          onClick={() => markAllAsRead()}
+                          className="text-xs font-medium text-emerald-600 hover:text-emerald-700 flex items-center space-x-1 transition-colors"
+                        >
+                          <CheckSquare className="w-3.5 h-3.5" />
+                          <span>Mark all read</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Notification List */}
+                    <div className="max-h-80 lg:max-h-96 overflow-y-auto divide-y divide-gray-50">
+                      {notifications.length === 0 ? (
+                        <div className="p-8 text-center">
+                          <Bell className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                          <p className="text-sm font-medium text-gray-900">All caught up!</p>
+                          <p className="text-xs text-gray-400 mt-1">No notifications yet.</p>
+                        </div>
+                      ) : (
+                        notifications.map((notif) => (
+                          <div
+                            key={notif.id}
+                            onClick={() => !notif.is_read && markAsRead(notif.id)}
+                            className={`p-4 flex items-start space-x-3 transition-colors duration-150 cursor-pointer ${
+                              notif.is_read ? 'opacity-70 hover:bg-gray-50/40' : 'bg-emerald-50/20 hover:bg-emerald-50/40'
+                            }`}
+                          >
+                            {/* Icon indicator */}
+                            <div
+                              className={`p-2 rounded-xl mt-0.5 ${
+                                notif.type === 'booking'
+                                  ? 'bg-emerald-50 text-emerald-600'
+                                  : notif.type === 'event'
+                                  ? 'bg-amber-50 text-amber-600'
+                                  : 'bg-blue-50 text-blue-600'
+                              }`}
+                            >
+                              {notif.type === 'booking' ? (
+                                <Ticket className="w-4 h-4" />
+                              ) : notif.type === 'event' ? (
+                                <Calendar className="w-4 h-4" />
+                              ) : (
+                                <Info className="w-4 h-4" />
+                              )}
+                            </div>
+
+                            {/* Content */}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between">
+                                <p className={`text-xs font-semibold text-gray-900 truncate ${!notif.is_read && 'text-emerald-950'}`}>
+                                  {notif.title}
+                                </p>
+                                <span className="text-[10px] text-gray-400 font-medium whitespace-nowrap ml-2">
+                                  {formatTimeAgo(notif.created_at)}
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-500 mt-1 leading-relaxed break-words">
+                                {notif.message}
+                              </p>
+                            </div>
+
+                            {/* Unread Indicator dot */}
+                            {!notif.is_read && (
+                              <div className="w-2 h-2 bg-emerald-500 rounded-full mt-2 flex-shrink-0" />
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Profile */}
               <div 
