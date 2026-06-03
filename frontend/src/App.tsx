@@ -17,7 +17,7 @@ import { UserProvider } from './context/UserContext';
 const AppContent = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
-  
+
   const isAuthPage = ['/login', '/register'].includes(location.pathname);
 
   if (isAuthPage) {
@@ -33,10 +33,10 @@ const AppContent = () => {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/30 to-teal-50/50">
       <div className="flex h-screen overflow-hidden">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        
+
         <div className="flex-1 flex flex-col overflow-hidden">
           <Header onMenuClick={() => setSidebarOpen(true)} />
-          
+
           <main className="flex-1 overflow-y-auto px-4 py-6 lg:px-8">
             <Routes>
               <Route path="/" element={<LandingPage />} />

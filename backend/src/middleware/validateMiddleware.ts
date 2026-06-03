@@ -188,18 +188,25 @@ export const topupBalanceSchema = {
 };
 
 // 4. Booking Schemas
-export const createBookingSchema = {
+export const createReservationSchema = {
   body: z.object({
     eventId: z.number().int().positive('Event ID must be a positive integer'),
     quantity: z.number().int().positive('Quantity must be a positive integer'),
-    selectedSeats: z.array(z.string()).optional(),
+    selectedSeats: z.array(z.string()).optional()
+  })
+};
+
+export const createBookingSchema = {
+  body: z.object({
+    reservationId: z.number().int().positive('Reservation ID must be a positive integer'),
     extras: z.array(
       z.object({
         name: z.string().min(1, 'Extra name is required'),
         price: z.number().nonnegative('Extra price must be non-negative')
       })
     ).optional(),
-    totalPrice: z.number().nonnegative('Total price must be non-negative')
+    totalPrice: z.number().nonnegative('Total price must be non-negative'),
+    idempotencyKey: z.string().min(1, 'Idempotency key is required')
   })
 };
 

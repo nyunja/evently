@@ -15,6 +15,9 @@ const CheckoutPage: React.FC = () => {
   const { user, addBooking } = useUser();
   const { fetchEventById } = useEvents();
   const [eventDetails, setEventDetails] = useState<any>(null);
+  const [idempotencyKey] = useState(() => 'idem-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9));
+  const [reservationId, setReservationId] = useState<number | null>(null);
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
   
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -36,14 +39,57 @@ const CheckoutPage: React.FC = () => {
   const selectedExtras: any[] = extrasParam ? JSON.parse(decodeURIComponent(extrasParam)) : [];
 
   useEffect(() => {
-    const loadEvent = async () => {
-      if (eventId) {
+    const initReservation = async () => {
+      if (!eventId) return;
+      try {
+        setError(null);
+        setIsProcessing(true);
         const data = await fetchEventById(eventId);
         setEventDetails(data);
+
+        // Initiate backend reservation
+        const res = await api.post('/bookings/reserve', {
+          eventId: parseInt(eventId),
+          quantity: ticketQuantity,
+          selectedSeats
+        });
+        setReservationId(res.data.id);
+        
+        // Calculate initial time left in seconds
+        const expiry = new Date(res.data.expiresAt).getTime();
+        const initialSeconds = Math.max(0, Math.floor((expiry - Date.now()) / 1000));
+        setTimeLeft(initialSeconds);
+      } catch (err: any) {
+        setError(err.response?.data?.error || 'Failed to hold seats/tickets. Please try again.');
+      } finally {
+        setIsProcessing(false);
       }
     };
-    loadEvent();
+
+    initReservation();
   }, [eventId]);
+
+  useEffect(() => {
+    if (timeLeft === null || timeLeft <= 0) {
+      if (timeLeft === 0) {
+        setError('Reservation expired. Please refresh the page to reserve tickets again.');
+      }
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev === null || prev <= 1) {
+          clearInterval(timer);
+          setError('Reservation expired. Please refresh the page to reserve tickets again.');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [timeLeft]);
 
   const event = eventDetails || {
     title: 'Loading...',
@@ -54,6 +100,14 @@ const CheckoutPage: React.FC = () => {
   };
 
   const handlePayment = async () => {
+    if (timeLeft !== null && timeLeft <= 0) {
+      setError('Your reservation has expired. Please refresh the page to reserve tickets again.');
+      return;
+    }
+    if (!reservationId) {
+      setError('No active ticket reservation found. Please refresh the page.');
+      return;
+    }
     if (paymentMethod === 'wallet' && (user?.balance || 0) < totalPrice) {
       setError('Insufficient wallet balance');
       return;
@@ -68,13 +122,12 @@ const CheckoutPage: React.FC = () => {
         await new Promise(resolve => setTimeout(resolve, 2000));
       }
       
-      // 2. Create booking on backend
+      // 2. Create booking on backend using reservationId
       const response = await api.post('/bookings', {
-        eventId: parseInt(eventId!),
-        quantity: ticketQuantity,
-        selectedSeats,
+        reservationId,
         extras: selectedExtras,
-        totalPrice
+        totalPrice,
+        idempotencyKey
       });
       
       setBookingResult(response.data);
@@ -334,6 +387,19 @@ const CheckoutPage: React.FC = () => {
           <div>
             <div className="bg-white rounded-3xl p-6 shadow-lg sticky top-6">
               <h2 className="text-xl font-bold text-gray-800 mb-6">Order Summary</h2>
+
+              {timeLeft !== null && (
+                <div className={`mb-6 p-4 rounded-2xl flex items-center justify-between transition-all ${
+                  timeLeft > 60 
+                    ? 'bg-amber-50 text-amber-800 border border-amber-100' 
+                    : 'bg-rose-50 text-rose-800 border border-rose-100 animate-pulse font-bold'
+                }`}>
+                  <span className="text-sm font-medium">Tickets reserved for:</span>
+                  <span className="font-mono text-lg">
+                    {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
+                  </span>
+                </div>
+              )}
               
               {/* Event Details */}
               <div className="flex space-x-4 mb-6">
@@ -404,10 +470,10 @@ const CheckoutPage: React.FC = () => {
               {/* Payment Button */}
               <button
                 onClick={handlePayment}
-                disabled={isProcessing || (paymentMethod === 'wallet' && (user?.balance || 0) < totalPrice)}
+                disabled={isProcessing || !reservationId || (timeLeft !== null && timeLeft <= 0) || (paymentMethod === 'wallet' && (user?.balance || 0) < totalPrice)}
                 className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white py-4 rounded-2xl font-semibold text-lg hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isProcessing ? 'Processing Transaction...' : `Confirm Purchase ($${totalPrice.toFixed(2)})`}
+                {isProcessing ? 'Processing Transaction...' : (timeLeft !== null && timeLeft <= 0) ? 'Reservation Expired' : `Confirm Purchase ($${totalPrice.toFixed(2)})`}
               </button>
 
               <p className="text-xs text-gray-500 text-center mt-4">

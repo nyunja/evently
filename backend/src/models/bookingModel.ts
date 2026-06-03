@@ -1,77 +1,210 @@
 import db from '../config/db.js';
 
-export interface BookingData {
+export interface ReservationData {
   userId: number;
   eventId: number;
   quantity: number;
   selectedSeats: string[];
-  extras: { name: string; price: number }[];
-  totalPrice: number;
 }
 
-export const createBooking = async (data: BookingData) => {
+export interface BookingWithReservationData {
+  userId: number;
+  reservationId: number;
+  extras: { name: string; price: number }[];
+  totalPrice: number;
+  idempotencyKey: string;
+}
+
+export const createReservation = async (data: ReservationData) => {
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
 
-    // 1. Check user balance
-    const userResult = await client.query('SELECT balance FROM users WHERE id = $1 FOR UPDATE', [data.userId]);
-    const userBalance = Number(userResult.rows[0].balance);
-    
-    if (userBalance < data.totalPrice) {
-      throw new Error('Insufficient balance');
-    }
-
-    // 2. Check event availability and get info
+    // 1. Get event info and lock the row to prevent concurrent updates
     const eventResult = await client.query(
       'SELECT has_assigned_seats, capacity, available_seats FROM events WHERE id = $1 FOR UPDATE',
       [data.eventId]
     );
+    if (eventResult.rowCount === 0) {
+      throw new Error('Event not found');
+    }
     const event = eventResult.rows[0];
 
-    if (event.available_seats < data.quantity) {
-      throw new Error('Not enough tickets available');
+    // 2. Calculate currently active pending reservations for this event
+    const activeReservationsResult = await client.query(
+      "SELECT COALESCE(SUM(quantity), 0) as reserved_qty FROM reservations WHERE event_id = $1 AND status = 'pending' AND expires_at > NOW()",
+      [data.eventId]
+    );
+    const reservedQty = Number(activeReservationsResult.rows[0].reserved_qty);
+
+    const availableTickets = event.available_seats - reservedQty;
+    if (availableTickets < data.quantity) {
+      throw new Error('Not enough tickets available (temporarily held by other checkouts)');
     }
 
-    // 3. If assigned seats, check if they are free
+    // 3. If assigned seats, check if they are free (neither permanently reserved nor temporarily held by active reservations of other users)
     if (event.has_assigned_seats && data.selectedSeats.length > 0) {
-      const seatsResult = await client.query(
+      // Check permanent reservations in event_seats
+      const permSeatsResult = await client.query(
         'SELECT seat_label FROM event_seats WHERE event_id = $1 AND seat_label = ANY($2) AND is_reserved = true',
         [data.eventId, data.selectedSeats]
       );
-      
+      if ((permSeatsResult.rowCount ?? 0) > 0) {
+        const takenSeats = permSeatsResult.rows.map(r => r.seat_label).join(', ');
+        throw new Error(`Seats already booked: ${takenSeats}`);
+      }
+
+      // Check temporary active reservations by other users
+      const tempSeatsResult = await client.query(
+        `SELECT DISTINCT jsonb_array_elements_text(selected_seats) as seat_label 
+         FROM reservations 
+         WHERE event_id = $1 
+           AND status = 'pending' 
+           AND expires_at > NOW() 
+           AND user_id != $2`,
+        [data.eventId, data.userId]
+      );
+      const heldSeats = new Set(tempSeatsResult.rows.map(r => r.seat_label));
+      const doubleReserved = data.selectedSeats.filter(s => heldSeats.has(s));
+      if (doubleReserved.length > 0) {
+        throw new Error(`Seats temporarily held by another customer: ${doubleReserved.join(', ')}`);
+      }
+    }
+
+    // 4. Create the reservation
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes from now
+    const reservationResult = await client.query(
+      `INSERT INTO reservations (user_id, event_id, quantity, selected_seats, expires_at, status)
+       VALUES ($1, $2, $3, $4, $5, 'pending')
+       RETURNING id, user_id as "userId", event_id as "eventId", quantity, selected_seats as "selectedSeats", expires_at as "expiresAt", status`,
+      [data.userId, data.eventId, data.quantity, JSON.stringify(data.selectedSeats), expiresAt]
+    );
+
+    await client.query('COMMIT');
+    return reservationResult.rows[0];
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+export const createBooking = async (data: BookingWithReservationData) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // 1. Idempotency Check: check if idempotencyKey already exists
+    if (data.idempotencyKey) {
+      const existingResult = await client.query(
+        `SELECT id, user_id as "userId", event_id as "eventId", total_price as "totalPrice", quantity, extras, qr_code as "qrCode", created_at as "bookingDate" 
+         FROM bookings 
+         WHERE idempotency_key = $1`,
+        [data.idempotencyKey]
+      );
+      if (existingResult.rows && existingResult.rows.length > 0) {
+        await client.query('COMMIT');
+        return existingResult.rows[0];
+      }
+    }
+
+    // 2. Retrieve and lock the reservation row
+    const resResult = await client.query(
+      "SELECT * FROM reservations WHERE id = $1 FOR UPDATE",
+      [data.reservationId]
+    );
+    if (resResult.rowCount === 0) {
+      throw new Error('Reservation not found');
+    }
+    const reservation = resResult.rows[0];
+
+    // Verify reservation belongs to the user
+    if (reservation.user_id !== data.userId) {
+      throw new Error('Reservation belongs to another user');
+    }
+
+    // Check if reservation is pending and not expired
+    if (reservation.status !== 'pending') {
+      throw new Error(`Reservation is already ${reservation.status}`);
+    }
+    if (new Date(reservation.expires_at) < new Date()) {
+      throw new Error('Reservation has expired');
+    }
+
+    // 3. Lock user balance row
+    const userResult = await client.query(
+      'SELECT balance FROM users WHERE id = $1 FOR UPDATE',
+      [data.userId]
+    );
+    const userBalance = Number(userResult.rows[0].balance);
+    if (userBalance < data.totalPrice) {
+      throw new Error('Insufficient balance');
+    }
+
+    // 4. Lock event row
+    const eventResult = await client.query(
+      'SELECT has_assigned_seats, capacity, available_seats FROM events WHERE id = $1 FOR UPDATE',
+      [reservation.event_id]
+    );
+    const event = eventResult.rows[0];
+    if (event.available_seats < reservation.quantity) {
+      throw new Error('Not enough tickets available');
+    }
+
+    // 5. If assigned seats, double check permanent seat availability
+    const selectedSeats = reservation.selected_seats; // Array from JSONB
+    if (event.has_assigned_seats && selectedSeats.length > 0) {
+      const seatsResult = await client.query(
+        'SELECT seat_label FROM event_seats WHERE event_id = $1 AND seat_label = ANY($2) AND is_reserved = true',
+        [reservation.event_id, selectedSeats]
+      );
       if ((seatsResult.rowCount ?? 0) > 0) {
         const takenSeats = seatsResult.rows.map(r => r.seat_label).join(', ');
         throw new Error(`Seats already reserved: ${takenSeats}`);
       }
     }
 
-    // 4. Record the booking
+    // 6. Create the booking record
     const qrCode = `QR-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
     const bookingResult = await client.query(
-      `INSERT INTO bookings (user_id, event_id, total_price, quantity, extras, qr_code) 
-       VALUES ($1, $2, $3, $4, $5, $6) 
+      `INSERT INTO bookings (user_id, event_id, total_price, quantity, extras, qr_code, idempotency_key) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7) 
        RETURNING id, user_id as "userId", event_id as "eventId", total_price as "totalPrice", quantity, extras, qr_code as "qrCode", created_at as "bookingDate"`,
-      [data.userId, data.eventId, data.totalPrice, data.quantity, JSON.stringify(data.extras), qrCode]
+      [
+        data.userId,
+        reservation.event_id,
+        data.totalPrice,
+        reservation.quantity,
+        JSON.stringify(data.extras),
+        qrCode,
+        data.idempotencyKey
+      ]
     );
     const booking = bookingResult.rows[0];
 
-    // 5. Update user balance
+    // 7. Update user balance
     await client.query('UPDATE users SET balance = balance - $1 WHERE id = $2', [data.totalPrice, data.userId]);
 
-    // 6. Update event availability
+    // 8. Update event available seats
     await client.query(
       'UPDATE events SET available_seats = available_seats - $1 WHERE id = $2',
-      [data.quantity, data.eventId]
+      [reservation.quantity, reservation.event_id]
     );
 
-    // 7. Update seats if applicable
-    if (event.has_assigned_seats && data.selectedSeats.length > 0) {
+    // 9. Update event_seats if applicable
+    if (event.has_assigned_seats && selectedSeats.length > 0) {
       await client.query(
         'UPDATE event_seats SET is_reserved = true, booking_id = $1 WHERE event_id = $2 AND seat_label = ANY($3)',
-        [booking.id, data.eventId, data.selectedSeats]
+        [booking.id, reservation.event_id, selectedSeats]
       );
     }
+
+    // 10. Update reservation status to completed
+    await client.query(
+      "UPDATE reservations SET status = 'completed' WHERE id = $1",
+      [data.reservationId]
+    );
 
     await client.query('COMMIT');
     return booking;
@@ -81,6 +214,14 @@ export const createBooking = async (data: BookingData) => {
   } finally {
     client.release();
   }
+};
+
+export const getReservationById = async (id: number) => {
+  const result = await db.query(
+    'SELECT * FROM reservations WHERE id = $1',
+    [id]
+  );
+  return result.rows[0];
 };
 
 export const getBookingsByUserId = async (userId: number) => {

@@ -202,12 +202,26 @@ export const getFilteredEvents = async (query: EventQuery): Promise<PaginatedEve
 
 export const getEventById = async (id: number): Promise<Event | null> => {
   const result = await db.query(
-    `SELECT e.*, u.name as organizer_name, u.avatar as organizer_avatar 
+    `SELECT e.id, e.title, e.description, e.date, e.time, e.venue, e.location, e.image, 
+            e.category, e.price, e.rating, e.organizer_id, e.status, e.has_assigned_seats, e.capacity,
+            e.latitude, e.longitude, e.created_at,
+            (
+              e.available_seats - COALESCE((
+                SELECT SUM(quantity) FROM reservations r 
+                WHERE r.event_id = e.id 
+                  AND r.status = 'pending' 
+                  AND r.expires_at > NOW()
+              ), 0)
+            ) as available_seats,
+            u.name as organizer_name, u.avatar as organizer_avatar 
      FROM events e
      LEFT JOIN users u ON e.organizer_id = u.id
      WHERE e.id = $1`,
     [id]
   );
+  if (result.rows[0]) {
+    result.rows[0].available_seats = Math.max(0, Number(result.rows[0].available_seats));
+  }
   return result.rows[0] || null;
 };
 
@@ -217,7 +231,25 @@ export const getEventExtras = async (eventId: number): Promise<EventExtra[]> => 
 };
 
 export const getEventSeats = async (eventId: number): Promise<EventSeat[]> => {
-  const result = await db.query('SELECT * FROM event_seats WHERE event_id = $1', [eventId]);
+  const result = await db.query(
+    `SELECT 
+      es.id,
+      es.event_id,
+      es.seat_label,
+      (
+        es.is_reserved OR EXISTS (
+          SELECT 1 FROM reservations r 
+          WHERE r.event_id = es.event_id 
+            AND r.status = 'pending' 
+            AND r.expires_at > NOW() 
+            AND r.selected_seats @> jsonb_build_array(es.seat_label)
+        )
+      ) as is_reserved,
+      es.booking_id
+     FROM event_seats es
+     WHERE es.event_id = $1`,
+    [eventId]
+  );
   return result.rows;
 };
 
