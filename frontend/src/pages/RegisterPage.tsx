@@ -13,17 +13,27 @@ const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
+  interface AxiosErrorLike {
+    response?: {
+      data?: {
+        error?: string;
+      };
+    };
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       await register(name, email, password);
-      const from = (location.state as any)?.from?.pathname || '/';
+      const state = location.state as { from?: { pathname?: string } } | null;
+      const from = state?.from?.pathname || '/';
       navigate(from, { replace: true });
-    } catch (err: any) {
+    } catch (err) {
       console.error('Registration error:', err);
-      const message = err.response?.data?.error || 'Registration failed. Please try again.';
+      const errorObj = err as AxiosErrorLike;
+      const message = errorObj.response?.data?.error || 'Registration failed. Please try again.';
       setError(message);
     } finally {
       setLoading(false);

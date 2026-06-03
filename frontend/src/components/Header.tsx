@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, MapPin, Menu, Bell, QrCode, Ticket, Calendar, Info, Check, CheckSquare } from 'lucide-react';
+import { Search, Menu, Bell, QrCode, Ticket, Calendar, Info, CheckSquare } from 'lucide-react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce';
 import { useUser } from '../context/UserContext';

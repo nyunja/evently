@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { 
   ChevronLeft, CreditCard, Smartphone, Wallet,
-  MapPin, Calendar, Clock, Users, Check, QrCode
+  MapPin, Calendar, Clock, Check, QrCode
 } from 'lucide-react';
-import { useUser } from '../context/UserContext';
-import { useEvents } from '../context/EventContext';
+import { useUser, Booking } from '../context/UserContext';
+import { useEvents, Event } from '../context/EventContext';
 import api from '../services/api';
 
 const CheckoutPage: React.FC = () => {
@@ -14,15 +14,30 @@ const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, addBooking } = useUser();
   const { fetchEventById } = useEvents();
-  const [eventDetails, setEventDetails] = useState<any>(null);
-  const [idempotencyKey] = useState(() => 'idem-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9));
+  interface SelectedExtra {
+    name: string;
+    quantity: number;
+    price: number;
+  }
+
+  interface AxiosErrorLike {
+    response?: {
+      data?: {
+        error?: string;
+      };
+    };
+    message?: string;
+  }
+
+  const [eventDetails, setEventDetails] = useState<Event | null>(null);
+  const [idempotencyKey] = useState(() => 'idem-' + Date.now() + '-' + Math.random().toString(36).substring(2, 11));
   const [reservationId, setReservationId] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const [bookingResult, setBookingResult] = useState<any>(null);
+  const [bookingResult, setBookingResult] = useState<Booking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cardDetails, setCardDetails] = useState({
     number: '',
@@ -32,11 +47,11 @@ const CheckoutPage: React.FC = () => {
   });
 
   // Get checkout data from URL params
-  const ticketQuantity = parseInt(searchParams.get('tickets') || '1');
-  const selectedSeats = searchParams.get('seats')?.split(',').filter(s => s) || [];
+  const ticketQuantity = useMemo(() => parseInt(searchParams.get('tickets') || '1'), [searchParams]);
+  const selectedSeats = useMemo(() => searchParams.get('seats')?.split(',').filter(s => s) || [], [searchParams]);
   const totalPrice = parseFloat(searchParams.get('total') || '0');
   const extrasParam = searchParams.get('extras');
-  const selectedExtras: any[] = extrasParam ? JSON.parse(decodeURIComponent(extrasParam)) : [];
+  const selectedExtras: SelectedExtra[] = extrasParam ? JSON.parse(decodeURIComponent(extrasParam)) : [];
 
   useEffect(() => {
     const initReservation = async () => {
@@ -59,15 +74,16 @@ const CheckoutPage: React.FC = () => {
         const expiry = new Date(res.data.expiresAt).getTime();
         const initialSeconds = Math.max(0, Math.floor((expiry - Date.now()) / 1000));
         setTimeLeft(initialSeconds);
-      } catch (err: any) {
-        setError(err.response?.data?.error || 'Failed to hold seats/tickets. Please try again.');
+      } catch (err) {
+        const errorObj = err as AxiosErrorLike;
+        setError(errorObj.response?.data?.error || 'Failed to hold seats/tickets. Please try again.');
       } finally {
         setIsProcessing(false);
       }
     };
 
     initReservation();
-  }, [eventId]);
+  }, [eventId, fetchEventById, ticketQuantity, selectedSeats]);
 
   useEffect(() => {
     if (timeLeft === null || timeLeft <= 0) {
@@ -133,8 +149,9 @@ const CheckoutPage: React.FC = () => {
       setBookingResult(response.data);
       addBooking(response.data);
       setIsComplete(true);
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Booking failed. Please try again.');
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      setError(errorObj.response?.data?.error || 'Booking failed. Please try again.');
     } finally {
       setIsProcessing(false);
     }

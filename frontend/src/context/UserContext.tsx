@@ -103,7 +103,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     }
   };
 
-  const addBooking = (booking: Booking) => {
+  const addBooking = () => {
     // Optionally we could just re-fetch everything to be safe
     fetchBookings();
     // Also re-fetch user for balance

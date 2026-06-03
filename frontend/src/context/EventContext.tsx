@@ -1,6 +1,20 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo, useRef } from 'react';
 import api from '../services/api';
 
+export interface EventExtra {
+  id?: string;
+  name: string;
+  price: number;
+  description?: string;
+  icon?: string;
+}
+
+export interface EventSeat {
+  id: string;
+  seat_label: string;
+  is_reserved: boolean;
+}
+
 export interface Event {
   id: string;
   title: string;
@@ -20,8 +34,8 @@ export interface Event {
   organizer_id?: number;
   organizer_name?: string;
   organizer_avatar?: string;
-  extras?: any[];
-  seats?: any[];
+  extras?: EventExtra[];
+  seats?: EventSeat[];
   latitude?: number;
   longitude?: number;
 }
@@ -73,6 +87,15 @@ export interface FilterParams {
   limit?: number;
 }
 
+type AxiosErrorLike = {
+  response?: {
+    data?: {
+      error?: string;
+    };
+  };
+  message?: string;
+};
+
 export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const [events, setEvents] = useState<Event[]>([]);
   const [pagedEvents, setPagedEvents] = useState<Event[]>([]);
@@ -93,8 +116,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       setLoading(true);
       const response = await api.get('/events', { params: { status } });
       setEvents(response.data);
-    } catch (err: any) {
-      setError(err.response?.data?.error || err.message);
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      setError(errorObj.response?.data?.error || errorObj.message || 'An error occurred');
     } finally {
       setLoading(false);
     }
@@ -123,10 +147,11 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
         setPagedEvents(newEvents);
         setNextCursor(nc);
         setHasMore(hm);
-      } catch (err: any) {
+      } catch (err) {
+        const errorObj = err as AxiosErrorLike & { name?: string; code?: string };
         // Ignore abort errors — they are intentional cancellations.
-        if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
-          setError(err.response?.data?.error || err.message);
+        if (errorObj.name !== 'CanceledError' && errorObj.code !== 'ERR_CANCELED') {
+          setError(errorObj.response?.data?.error || errorObj.message || 'An error occurred');
         }
       } finally {
         setIsFilterLoading(false);
@@ -140,8 +165,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
         setPagedEvents(prev => [...prev, ...newEvents]);
         setNextCursor(nc);
         setHasMore(hm);
-      } catch (err: any) {
-        setError(err.response?.data?.error || err.message);
+      } catch (err) {
+        const errorObj = err as AxiosErrorLike;
+        setError(errorObj.response?.data?.error || errorObj.message || 'An error occurred');
       } finally {
         setIsFetchingMore(false);
       }
@@ -150,14 +176,15 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
 
   useEffect(() => {
     fetchEvents();
-  }, []);
+  }, [fetchEvents]);
 
   const addEvent = useCallback(async (event: Omit<Event, 'id' | 'status'>) => {
     try {
       await api.post('/events', event);
       await fetchEvents();
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to add event';
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      const msg = errorObj.response?.data?.error || 'Failed to add event';
       setError(msg);
       throw new Error(msg);
     }
@@ -167,8 +194,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     try {
       await api.put(`/events/${id}`, updatedFields);
       await fetchEvents();
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to update event';
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      const msg = errorObj.response?.data?.error || 'Failed to update event';
       setError(msg);
       throw new Error(msg);
     }
@@ -178,8 +206,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     try {
       await api.delete(`/events/${id}`);
       setEvents(prev => prev.filter(e => e.id.toString() !== id.toString()));
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to delete event';
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      const msg = errorObj.response?.data?.error || 'Failed to delete event';
       setError(msg);
       throw new Error(msg);
     }
@@ -189,8 +218,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     try {
       await api.patch(`/events/${id}/status`, { status });
       await fetchEvents();
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Failed to update status';
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      const msg = errorObj.response?.data?.error || 'Failed to update status';
       setError(msg);
       throw new Error(msg);
     }
@@ -201,8 +231,9 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       setLoading(true);
       const response = await api.get(`/events/${id}`);
       return response.data;
-    } catch (err: any) {
-      setError(err.response?.data?.error || err.message);
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      setError(errorObj.response?.data?.error || errorObj.message || 'An error occurred');
       return null;
     } finally {
       setLoading(false);
@@ -237,6 +268,11 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     hasMore,
     isFilterLoading,
     isFetchingMore,
+    addEvent,
+    updateEvent,
+    deleteEvent,
+    updateEventStatus,
+    fetchEventById,
     loading,
     error,
   ]);

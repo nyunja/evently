@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
-  Calendar, MapPin, Clock, Star, Heart, Users, Play, 
-  ChevronLeft, Plus, Minus, ShoppingCart, Ticket,
-  Coffee, Utensils, Gift
+  Calendar, MapPin, Star, Heart, Users, Play, 
+  ChevronLeft, Plus, Minus, Ticket
 } from 'lucide-react';
-import { useEvents } from '../context/EventContext';
+import { useEvents, Event, EventExtra, EventSeat } from '../context/EventContext';
 import { useUser } from '../context/UserContext';
 import AddToCalendar from '../components/AddToCalendar';
 import api from '../services/api';
@@ -15,12 +14,12 @@ const EventDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { favorites, toggleFavorite } = useUser();
   const { fetchEventById } = useEvents();
-  const [eventDetails, setEventDetails] = useState<any>(null);
+  const [eventDetails, setEventDetails] = useState<Event | null>(null);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
   const [selectedExtras, setSelectedExtras] = useState<{ [key: string]: number }>({});
   const [loading, setLoading] = useState(true);
-  const [recommendedEvents, setRecommendedEvents] = useState<any[]>([]);
+  const [recommendedEvents, setRecommendedEvents] = useState<Event[]>([]);
 
   useEffect(() => {
     const loadEvent = async () => {
@@ -44,16 +43,16 @@ const EventDetailPage: React.FC = () => {
 
     loadEvent();
     loadRecommendations();
-  }, [id]);
+  }, [id, fetchEventById]);
 
   // Derived data — evaluated every render but safely guarded inside useMemo
-  const extras: any[] = eventDetails?.extras || [];
-  const seats: any[] = eventDetails?.seats || [];
+  const extras = useMemo(() => eventDetails?.extras || [], [eventDetails?.extras]);
+  const seats = useMemo(() => eventDetails?.seats || [], [eventDetails?.seats]);
 
   // MUST be above any early return to satisfy Rules of Hooks
-  const seatsByLabel = React.useMemo(() => {
-    const map: { [key: string]: any } = {};
-    seats.forEach((s: any) => {
+  const seatsByLabel = useMemo(() => {
+    const map: { [key: string]: EventSeat } = {};
+    seats.forEach((s: EventSeat) => {
       map[s.seat_label] = s;
     });
     return map;
@@ -88,18 +87,18 @@ const EventDetailPage: React.FC = () => {
 
   const totalExtrasPrice = Object.entries(selectedExtras).reduce(
     (total, [extraName, quantity]) => {
-      const extra = extras.find((e: any) => e.name === extraName);
+      const extra = extras.find((e: EventExtra) => e.name === extraName);
       return total + (extra ? Number(extra.price) * quantity : 0);
     },
     0
   );
 
   const selectedExtrasList = Object.entries(selectedExtras)
-    .filter(([_, q]) => q > 0)
+    .filter(([, q]) => q > 0)
     .map(([name, q]) => ({
       name,
       quantity: q,
-      price: extras.find((e: any) => e.name === name)?.price || 0
+      price: extras.find((e: EventExtra) => e.name === name)?.price || 0
     }));
 
   const totalPrice = (event.price * ticketQuantity) + totalExtrasPrice;
@@ -190,7 +189,7 @@ const EventDetailPage: React.FC = () => {
                     </div>
                     <div className="flex items-center space-x-3 text-gray-600">
                       <Users className="w-5 h-5" />
-                      <span>{event.availableSeats} seats available</span>
+                      <span>{event.available_seats} seats available</span>
                     </div>
                   </div>
                 </div>
@@ -233,7 +232,7 @@ const EventDetailPage: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-10 gap-2 mb-8 justify-items-center">
-                  {seats.map((seat: any) => (
+                  {seats.map((seat: EventSeat) => (
                     <button
                       key={seat.id}
                       onClick={() => handleSeatClick(seat.seat_label)}
@@ -274,7 +273,7 @@ const EventDetailPage: React.FC = () => {
               <div className="bg-white rounded-3xl p-8 shadow-lg">
                 <h3 className="text-xl font-bold text-gray-800 mb-6">Add Extras</h3>
                 <div className="grid md:grid-cols-2 gap-6">
-                  {extras.map((extra: any) => (
+                  {extras.map((extra: EventExtra) => (
                     <div key={extra.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
                       <div className="flex items-center space-x-4">
                         <div className="text-4xl">{extra.icon || '🥤'}</div>

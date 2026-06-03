@@ -344,8 +344,9 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                         }, 5000);
                         setAmount('');
                       }
-                    } catch (err: any) {
-                      setError(err.response?.data?.error || 'Failed to initiate payment');
+                    } catch (err) {
+                      const errorObj = err as { response?: { data?: { error?: string } } };
+                      setError(errorObj.response?.data?.error || 'Failed to initiate payment');
                     } finally {
                       setIsSubmitting(false);
                     }

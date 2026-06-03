@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { 
-  User, Calendar, Heart, Settings, Bell, CreditCard, 
+  User, Calendar, Heart, Settings, CreditCard, 
   MapPin, Clock, QrCode, Download, Share2, Star,
-  Ticket, Gift, Plus, Wallet, Smartphone, CheckCircle2, Loader2
+  Ticket, Plus, Wallet, Smartphone, CheckCircle2, Loader2
 } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import { useEvents } from '../context/EventContext';
@@ -55,7 +55,7 @@ const ProfilePage: React.FC = () => {
       setIsSaving(true);
       await updateProfile(profileData);
       alert('Profile updated successfully!');
-    } catch (err) {
+    } catch {
       alert('Failed to update profile');
     } finally {
       setIsSaving(false);
@@ -99,8 +99,16 @@ const ProfilePage: React.FC = () => {
           setMpesaPhone('');
         }, 5000);
       }
-    } catch (err: any) {
-      setStkPushStatus(err.response?.data?.error || 'Failed to initiate payment');
+    } catch (err) {
+      interface AxiosErrorLike {
+        response?: {
+          data?: {
+            error?: string;
+          };
+        };
+      }
+      const errorObj = err as AxiosErrorLike;
+      setStkPushStatus(errorObj.response?.data?.error || 'Failed to initiate payment');
     } finally {
       setIsSubmitting(false);
     }
@@ -111,7 +119,7 @@ const ProfilePage: React.FC = () => {
     try {
       const newSettings = {
         ...user.notification_settings,
-        [key]: !(user.notification_settings as any)[key]
+        [key]: !(user.notification_settings as Record<string, boolean>)[key]
       };
       await updateProfile({ notification_settings: newSettings });
     } catch (err) {

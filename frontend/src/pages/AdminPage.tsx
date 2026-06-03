@@ -1,26 +1,58 @@
 import React, { useState, useEffect } from 'react';
 import { useDebounce } from '../hooks/useDebounce';
 import {
-  Plus, Search, Edit, Trash2, Eye, Users, Calendar,
-  TrendingUp, DollarSign, BarChart3, Filter, Download,
+  Plus, Search, Edit, Trash2, Users, Calendar,
+  TrendingUp, DollarSign, BarChart3,
   CheckCircle, XCircle, Clock, QrCode
 } from 'lucide-react';
-import { useEvents } from '../context/EventContext';
+import { useEvents, Event } from '../context/EventContext';
 import api from '../services/api';
 
 const AdminPage: React.FC = () => {
-  const { events, addEvent, updateEvent, deleteEvent, updateEventStatus, fetchEvents } = useEvents();
+  const { events, addEvent, deleteEvent, updateEventStatus, fetchEvents } = useEvents();
+  interface AdminUser {
+    id: string;
+    name: string;
+    email: string;
+    role: 'user' | 'admin';
+  }
+
+  interface DailyRevenue {
+    date: string;
+    revenue: number;
+  }
+
+  interface StatsData {
+    totalEvents?: number;
+    pendingEvents?: number;
+    ticketsSold?: number;
+    revenue?: number;
+    dailyRevenue?: DailyRevenue[];
+  }
+
+  interface CheckInResult {
+    qr_code: string;
+    quantity: number;
+  }
+
+  interface AxiosErrorLike {
+    response?: {
+      data?: {
+        error?: string;
+      };
+    };
+    message?: string;
+  }
+
   const [activeTab, setActiveTab] = useState('overview');
   const [showAddEvent, setShowAddEvent] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
-  const [users, setUsers] = useState<any[]>([]);
-  const [statsData, setStatsData] = useState<any>(null);
-  const [isLoadingStats, setIsLoadingStats] = useState(false);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [statsData, setStatsData] = useState<StatsData | null>(null);
 
   const [qrCodeInput, setQrCodeInput] = useState('');
-  const [checkInResult, setCheckInResult] = useState<any>(null);
+  const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(null);
   const [checkInError, setCheckInError] = useState('');
 
   const [newEvent, setNewEvent] = useState({
@@ -69,7 +101,7 @@ const AdminPage: React.FC = () => {
       }
     };
     loadAdminData();
-  }, [activeTab]);
+  }, [activeTab, fetchEvents]);
 
   const handleAddEvent = async () => {
     try {
@@ -83,7 +115,7 @@ const AdminPage: React.FC = () => {
         extras: newEvent.extras.map(e => ({ ...e, price: parseFloat(e.price) || 0 }))
       };
 
-      await addEvent(eventData as any);
+      await addEvent(eventData as Omit<Event, 'id' | 'status'>);
       setNewEvent({
         title: '',
         date: '',
@@ -112,8 +144,10 @@ const AdminPage: React.FC = () => {
   };
 
   const updateExtraField = (index: number, field: string, value: string) => {
-    const updatedExtras = [...newEvent.extras];
-    (updatedExtras[index] as any)[field] = value;
+    const item = updatedExtras[index];
+    if (item) {
+      (item as Record<string, string>)[field] = value;
+    }
     setNewEvent({ ...newEvent, extras: updatedExtras });
   };
 
@@ -146,8 +180,9 @@ const AdminPage: React.FC = () => {
       const res = await api.post('/admin/check-in', { qrCode: qrCodeInput });
       setCheckInResult(res.data.booking);
       setQrCodeInput(''); // Clear input after success
-    } catch (err: any) {
-      setCheckInError(err.response?.data?.error || 'Check-in failed. Invalid QR code.');
+    } catch (err) {
+      const errorObj = err as AxiosErrorLike;
+      setCheckInError(errorObj.response?.data?.error || 'Check-in failed. Invalid QR code.');
     }
   };
 
@@ -452,8 +487,8 @@ const AdminPage: React.FC = () => {
               <div className="mt-8 bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
                 <h3 className="text-lg font-bold text-gray-800 mb-6">Revenue - Last 7 Days</h3>
                 <div className="h-64 flex items-end space-x-2">
-                  {statsData.dailyRevenue.map((day: any, idx: number) => {
-                    const maxRevenue = Math.max(...statsData.dailyRevenue.map((d: any) => d.revenue), 1);
+                  {statsData.dailyRevenue.map((day: DailyRevenue, idx: number) => {
+                    const maxRevenue = Math.max(...(statsData.dailyRevenue || []).map((d: DailyRevenue) => d.revenue), 1);
                     const heightPercent = (day.revenue / maxRevenue) * 100;
                     return (
                       <div key={idx} className="flex-1 flex flex-col items-center justify-end group">

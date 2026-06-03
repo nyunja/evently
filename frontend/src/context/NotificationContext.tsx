@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import api from '../services/api';
 import { useUser } from './UserContext';
 import { Ticket, Calendar, Info, X } from 'lucide-react';
@@ -40,7 +40,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     if (!user) return;
     try {
       const res = await api.get('/notifications');
@@ -48,7 +48,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     } catch (err) {
       console.error('Failed to fetch notifications:', err);
     }
-  };
+  }, [user]);
 
   const markAsRead = async (id: number) => {
     try {
@@ -135,7 +135,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
       clearTimeout(reconnectTimeout);
     };
-  }, [user]);
+  }, [user, fetchNotifications]);
 
   useEffect(() => {
     if (!toast) return;

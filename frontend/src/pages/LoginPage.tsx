@@ -12,17 +12,27 @@ const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
+  interface AxiosErrorLike {
+    response?: {
+      data?: {
+        error?: string;
+      };
+    };
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       await login(email, password);
-      const from = (location.state as any)?.from?.pathname || '/';
+      const state = location.state as { from?: { pathname?: string } } | null;
+      const from = state?.from?.pathname || '/';
       navigate(from, { replace: true });
-    } catch (err: any) {
+    } catch (err) {
       console.error('Login error:', err);
-      const message = err.response?.data?.error || 'Invalid email or password. Please try again.';
+      const errorObj = err as AxiosErrorLike;
+      const message = errorObj.response?.data?.error || 'Invalid email or password. Please try again.';
       setError(message);
     } finally {
       setLoading(false);

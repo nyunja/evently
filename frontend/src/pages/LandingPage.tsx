@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { Calendar, MapPin, Clock, Star, Play, Ticket, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useEvents } from '../context/EventContext';
 
 import { FeaturedSkeleton, CardSkeleton } from '../components/Skeleton';
 
 const LandingPage: React.FC = () => {
-  const navigate = useNavigate();
   const { events, loading, error } = useEvents();
   const [featuredIndex, setFeaturedIndex] = useState(0);
 
