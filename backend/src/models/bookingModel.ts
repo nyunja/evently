@@ -10,10 +10,12 @@ export interface ReservationData {
 export interface BookingWithReservationData {
   userId: number;
   reservationId: number;
-  extras: { name: string; price: number }[];
-  totalPrice: number;
+  extras: { name: string; quantity: number }[];
   idempotencyKey: string;
 }
+
+const httpError = (message: string, statusCode: number): Error =>
+  Object.assign(new Error(message), { statusCode });
 
 export const createReservation = async (data: ReservationData) => {
   const client = await db.pool.connect();
@@ -26,7 +28,7 @@ export const createReservation = async (data: ReservationData) => {
       [data.eventId]
     );
     if (eventResult.rowCount === 0) {
-      throw new Error('Event not found');
+      throw httpError('Event not found', 404);
     }
     const event = eventResult.rows[0];
 
@@ -132,24 +134,49 @@ export const createBooking = async (data: BookingWithReservationData) => {
       throw new Error('Reservation has expired');
     }
 
-    // 3. Lock user balance row
+    // 3. Lock event row and derive the authoritative price from stored data.
+    // NEVER trust a total supplied by the client.
+    const eventResult = await client.query(
+      'SELECT title, price, has_assigned_seats, capacity, available_seats FROM events WHERE id = $1 FOR UPDATE',
+      [reservation.event_id]
+    );
+    const event = eventResult.rows[0];
+    if (!event) {
+      throw httpError('Event not found', 404);
+    }
+    if (event.available_seats < reservation.quantity) {
+      throw new Error('Not enough tickets available');
+    }
+
+    const requestedExtras = data.extras || [];
+    const resolvedExtras: { name: string; price: number; quantity: number }[] = [];
+    let extrasTotal = 0;
+
+    for (const item of requestedExtras) {
+      const extraResult = await client.query(
+        'SELECT name, price FROM event_extras WHERE event_id = $1 AND name = $2 LIMIT 1',
+        [reservation.event_id, item.name]
+      );
+      const extra = extraResult.rows[0];
+      if (!extra) {
+        throw httpError(`Extra not available: ${item.name}`, 400);
+      }
+      const price = Number(extra.price);
+      extrasTotal += price * item.quantity;
+      resolvedExtras.push({ name: extra.name, price, quantity: item.quantity });
+    }
+
+    const totalPrice =
+      Math.round((Number(event.price) * reservation.quantity + extrasTotal) * 100) / 100;
+
+    // 4. Lock user balance row
     const userResult = await client.query(
       'SELECT balance FROM users WHERE id = $1 FOR UPDATE',
       [data.userId]
     );
     const userBalance = Number(userResult.rows[0].balance);
-    if (userBalance < data.totalPrice) {
+    if (userBalance < totalPrice) {
       throw new Error('Insufficient balance');
-    }
-
-    // 4. Lock event row
-    const eventResult = await client.query(
-      'SELECT title, has_assigned_seats, capacity, available_seats FROM events WHERE id = $1 FOR UPDATE',
-      [reservation.event_id]
-    );
-    const event = eventResult.rows[0];
-    if (event.available_seats < reservation.quantity) {
-      throw new Error('Not enough tickets available');
     }
 
     // 5. If assigned seats, double check permanent seat availability
@@ -174,9 +201,9 @@ export const createBooking = async (data: BookingWithReservationData) => {
       [
         data.userId,
         reservation.event_id,
-        data.totalPrice,
+        totalPrice,
         reservation.quantity,
-        JSON.stringify(data.extras),
+        JSON.stringify(resolvedExtras),
         qrCode,
         data.idempotencyKey
       ]
@@ -184,7 +211,7 @@ export const createBooking = async (data: BookingWithReservationData) => {
     const booking = bookingResult.rows[0];
 
     // 7. Update user balance
-    await client.query('UPDATE users SET balance = balance - $1 WHERE id = $2', [data.totalPrice, data.userId]);
+    await client.query('UPDATE users SET balance = balance - $1 WHERE id = $2', [totalPrice, data.userId]);
 
     // 8. Update event available seats
     await client.query(

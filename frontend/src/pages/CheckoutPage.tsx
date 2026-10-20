@@ -17,7 +17,6 @@ const CheckoutPage: React.FC = () => {
   interface SelectedExtra {
     name: string;
     quantity: number;
-    price: number;
   }
 
   interface AxiosErrorLike {
@@ -46,12 +45,33 @@ const CheckoutPage: React.FC = () => {
     name: ''
   });
 
-  // Get checkout data from URL params
+  // Get checkout data from URL params. The total is never read from the URL;
+  // it is always derived from the event and its extras catalogue.
   const ticketQuantity = useMemo(() => parseInt(searchParams.get('tickets') || '1'), [searchParams]);
   const selectedSeats = useMemo(() => searchParams.get('seats')?.split(',').filter(s => s) || [], [searchParams]);
-  const totalPrice = parseFloat(searchParams.get('total') || '0');
   const extrasParam = searchParams.get('extras');
-  const selectedExtras: SelectedExtra[] = extrasParam ? JSON.parse(decodeURIComponent(extrasParam)) : [];
+  const selectedExtras = useMemo<SelectedExtra[]>(() => {
+    if (!extrasParam) return [];
+    try {
+      const parsed = JSON.parse(decodeURIComponent(extrasParam));
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((extra: { name?: unknown; quantity?: unknown }) => ({
+          name: String(extra.name || ''),
+          quantity: Math.max(0, Number(extra.quantity) || 0),
+        }))
+        .filter((extra) => extra.name && extra.quantity > 0);
+    } catch {
+      return [];
+    }
+  }, [extrasParam]);
+
+  const ticketSubtotal = eventDetails ? Number(eventDetails.price) * ticketQuantity : 0;
+  const extrasSubtotal = selectedExtras.reduce((sum, selected) => {
+    const extra = eventDetails?.extras?.find((item) => item.name === selected.name);
+    return sum + (extra ? Number(extra.price) * selected.quantity : 0);
+  }, 0);
+  const totalPrice = Math.round((ticketSubtotal + extrasSubtotal) * 100) / 100;
 
   useEffect(() => {
     const initReservation = async () => {
@@ -138,11 +158,11 @@ const CheckoutPage: React.FC = () => {
         await new Promise(resolve => setTimeout(resolve, 2000));
       }
       
-      // 2. Create booking on backend using reservationId
+      // 2. Create booking on backend using reservationId. The server computes
+      // the authoritative total; no price is sent from the client.
       const response = await api.post('/bookings', {
         reservationId,
         extras: selectedExtras,
-        totalPrice,
         idempotencyKey
       });
       
@@ -449,8 +469,18 @@ const CheckoutPage: React.FC = () => {
                 <div className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-gray-600">Tickets ({ticketQuantity}x)</span>
-                    <span className="font-medium">${(totalPrice).toFixed(2)}</span>
+                    <span className="font-medium">${ticketSubtotal.toFixed(2)}</span>
                   </div>
+                  {selectedExtras.map((selected) => {
+                    const extra = eventDetails?.extras?.find((item) => item.name === selected.name);
+                    if (!extra) return null;
+                    return (
+                      <div key={selected.name} className="flex justify-between">
+                        <span className="text-gray-600">{selected.name} ({selected.quantity}x)</span>
+                        <span className="font-medium">${(Number(extra.price) * selected.quantity).toFixed(2)}</span>
+                      </div>
+                    );
+                  })}
                   {selectedSeats.length > 0 && (
                     <div>
                       <p className="text-sm text-gray-600 mb-2">Selected Seats:</p>

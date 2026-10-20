@@ -421,7 +421,7 @@ const EventDetailPage: React.FC = () => {
 
               {/* Buy Button */}
               <Link
-                to={`/checkout/${event.id}?tickets=${ticketQuantity}&seats=${selectedSeats.join(',')}&total=${totalPrice}&extras=${encodeURIComponent(JSON.stringify(selectedExtrasList))}`}
+                to={`/checkout/${event.id}?tickets=${ticketQuantity}&seats=${selectedSeats.join(',')}&extras=${encodeURIComponent(JSON.stringify(selectedExtrasList.map(({ name, quantity }) => ({ name, quantity }))))}`}
                 className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white py-4 rounded-2xl font-semibold text-lg hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg flex items-center justify-center space-x-2"
               >
                 <Ticket className="w-5 h-5" />

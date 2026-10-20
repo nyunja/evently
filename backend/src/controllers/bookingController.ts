@@ -34,7 +34,7 @@ export const reserveTickets = async (req: AuthRequest, res: Response, next: Next
 export const createBooking = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.userId;
-    const { reservationId, extras, totalPrice, idempotencyKey } = req.body;
+    const { reservationId, extras, idempotencyKey } = req.body;
 
     if (!userId) {
       return res.status(401).json({ error: 'Authentication required' });
@@ -44,7 +44,6 @@ export const createBooking = async (req: AuthRequest, res: Response, next: NextF
       userId,
       reservationId,
       extras: extras || [],
-      totalPrice,
       idempotencyKey
     });
 

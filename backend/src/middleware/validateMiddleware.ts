@@ -201,10 +201,11 @@ export const createBookingSchema = {
     extras: z.array(
       z.object({
         name: z.string().min(1, 'Extra name is required'),
-        price: z.number().nonnegative('Extra price must be non-negative')
+        quantity: z.number().int().positive('Extra quantity must be a positive integer').default(1)
       })
     ).optional(),
-    totalPrice: z.number().nonnegative('Total price must be non-negative'),
+    // Total price is intentionally not accepted from the client. The server
+    // derives it from the event price and the event's extra prices.
     idempotencyKey: z.string().min(1, 'Idempotency key is required')
   })
 };
