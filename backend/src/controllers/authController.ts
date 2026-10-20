@@ -6,12 +6,13 @@ import * as userModel from '../models/userModel.js';
 export class AuthController {
   static async register(req: Request, res: Response) {
     try {
-      const { name, email, password, role } = req.body;
+      const { name, email, password } = req.body;
       if (!name || !email || !password) {
         return res.status(400).json({ error: 'Name, email and password are required' });
       }
 
-      const result = await AuthService.register(name, email, password, role);
+      // Deliberately ignore any client-supplied role.
+      const result = await AuthService.register(name, email, password);
       res.status(201).json(result);
     } catch (err: any) {
       if (err.message.includes('unique constraint') || err.message.includes('already registered')) {

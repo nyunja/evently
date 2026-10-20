@@ -2,9 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import db from '../config/db.js';
-
-const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'access-secret-key';
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'refresh-secret-key';
+import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from '../config/auth.js';
 
 export interface User {
   id: number;
@@ -16,14 +14,16 @@ export interface User {
 }
 
 export class AuthService {
-  static async register(name: string, email: string, password: string, role: string = 'user') {
+  static async register(name: string, email: string, password: string) {
     const hashedPassword = await bcrypt.hash(password, 10);
     
+    // Public registration always creates a regular user. Admin accounts must be
+    // provisioned through a trusted, server-side flow.
     const result = await db.query(
       `INSERT INTO users (name, email, password, role) 
-       VALUES ($1, $2, $3, $4) 
-       RETURNING id, name, email, role, avatar, created_at`,
-      [name, email.toLowerCase(), hashedPassword, role]
+       VALUES ($1, $2, $3, 'user') 
+       RETURNING id, name, email, role, avatar, balance, notification_settings, created_at`,
+      [name, email.toLowerCase(), hashedPassword]
     );
 
     const user = result.rows[0];

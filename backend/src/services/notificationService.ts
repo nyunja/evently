@@ -3,8 +3,7 @@ import { Server } from 'http';
 import jwt from 'jsonwebtoken';
 import url from 'url';
 import db from '../config/db.js';
-
-const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'access-secret-key';
+import { JWT_ACCESS_SECRET } from '../config/auth.js';
 
 const clients = new Map<number, WebSocket[]>();
 

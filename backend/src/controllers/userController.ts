@@ -41,6 +41,20 @@ export const topupBalance = async (req: AuthRequest, res: Response, next: NextFu
     if (!amount || typeof amount !== 'number' || amount <= 0) {
       return res.status(400).json({ error: 'Invalid amount' });
     }
+
+    // This endpoint is a development/demo convenience only. In production it
+    // must stay disabled until a real payment provider has verified the funds.
+    if (process.env.ALLOW_MOCK_TOPUP !== 'true') {
+      return res.status(503).json({
+        error: 'Wallet top-ups are disabled. Please complete a payment to add funds.'
+      });
+    }
+
+    const maxTopup = Number(process.env.MAX_MOCK_TOPUP || 1000);
+    if (!Number.isFinite(maxTopup) || amount > maxTopup) {
+      return res.status(400).json({ error: `Mock top-ups are limited to $${maxTopup}.` });
+    }
+
     const updatedUser = await userModel.updateUserBalance(req.user.userId, amount);
     res.json(updatedUser);
   } catch (error) {
