@@ -38,10 +38,9 @@ services:
       - DATABASE_URL=postgres://postgres:password@db:5432/evently
     ports:
       - "5000:5000"
-    command: >
-      sh -c "npm run migrate up && 
-             npm run seed && 
-             npm start"
+    # No command override: the image's CMD applies pending migrations and starts
+    # the API. Seed data is never loaded on start. Seed manually with
+    # `docker compose exec backend npm run seed` (see README).
 
   frontend:
     build:

@@ -143,7 +143,14 @@ docker compose up --build
 | API | http://localhost:5000 |
 | PostgreSQL | localhost:5433 (dev credentials in `docker-compose.yml`) |
 
-> **Warning:** the backend container runs migrations, then `npm run seed`, then starts. The seed clears events, bookings, and favorites on every container start. Use this setup for demos and throwaway data only.
+Migrations run each time the backend container starts. They only apply migrations that have not run yet, so existing data is kept. Sample data is never loaded automatically. To seed a fresh database, run these once:
+
+```bash
+docker compose exec backend npm run seed                  # sample events; replaces events, bookings, and favorites
+docker compose exec backend node dist/seeds/userSeed.js   # demo accounts; also replaces events
+```
+
+Data is stored in the `postgres_data` volume. `docker compose down` keeps it, and `docker compose down -v` deletes it.
 
 ## Configuration
 
@@ -265,7 +272,7 @@ The repository includes Dockerfiles and a Compose file for a single-host deploym
 - Set both JWT secrets to unique random values. Rotating them logs every user out.
 - Leave `ALLOW_MOCK_TOPUP` unset until a real payment provider verifies funds.
 - Set `MPESA_PASSKEY` and `MPESA_CALLBACK_URL` explicitly. The code falls back to sandbox values otherwise.
-- Replace the Compose database password and do not run the seed command on start.
+- Replace the Compose database password. Do not run the seed commands against a database that holds real data.
 - Serve the API and web app over HTTPS.
 
 ## Known issues
