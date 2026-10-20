@@ -158,7 +158,8 @@ Data is stored in the `postgres_data` volume. `docker compose down` keeps it, an
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | Yes | — | PostgreSQL connection string. Migrations read it. When it is set, the API connects with SSL (`rejectUnauthorized: false`). |
+| `DATABASE_URL` | Yes | — | PostgreSQL connection string. Migrations read it. The API connects with SSL (`rejectUnauthorized: false`) unless `DATABASE_SSL=false`. |
+| `DATABASE_SSL` | No | `true` | Set to `false` for a PostgreSQL server without SSL, such as the local and Docker databases. Leave enabled for hosted databases such as Neon. |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME`, `DB_PORT` | No | — | Used by the API only when `DATABASE_URL` is unset. The connection does not use SSL. |
 | `PORT` | No | `5000` | API port. |
 | `JWT_ACCESS_SECRET` | Yes | — | Signs access tokens. At least 32 characters, and different from the refresh secret. |
@@ -283,7 +284,6 @@ These are tracked in [`docs/user-testing-report.md`](docs/user-testing-report.md
 - Infinite scroll on the events page does not load later pages.
 - Checkout parameters are lost when a signed-out user logs in partway through checkout.
 - Card and mobile payment paths charge the wallet balance rather than a payment provider.
-- Setting `DATABASE_URL` turns on SSL for the API connection, so a local PostgreSQL server without SSL support will refuse the connection. Use an SSL-enabled database, or use the `DB_*` variables for the API.
 
 ## Contributing
 

@@ -5,10 +5,14 @@ dotenv.config();
 
 const { Pool } = pg;
 
+// SSL stays on for DATABASE_URL so hosted databases such as Neon keep working.
+// Servers without SSL support (local or Docker Postgres) need DATABASE_SSL=false.
+const useSsl = process.env.DATABASE_SSL !== 'false';
+
 const poolConfig = process.env.DATABASE_URL
   ? {
       connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
+      ssl: useSsl ? { rejectUnauthorized: false } : false,
     }
   : {
       user: process.env.DB_USER,

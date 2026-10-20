@@ -36,6 +36,7 @@ services:
       - DB_NAME=evently
       - DB_PORT=5432 # Internal port
       - DATABASE_URL=postgres://postgres:password@db:5432/evently
+      - DATABASE_SSL=false # The db service does not serve SSL
     ports:
       - "5000:5000"
     # No command override: the image's CMD applies pending migrations and starts
