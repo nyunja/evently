@@ -27,8 +27,10 @@ const RegisterPage: React.FC = () => {
     setError(null);
     try {
       await register(name, email, password);
-      const state = location.state as { from?: { pathname?: string } } | null;
-      const from = state?.from?.pathname || '/';
+      const state = location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null;
+      const from = state?.from?.pathname
+        ? `${state.from.pathname}${state.from.search ?? ''}${state.from.hash ?? ''}`
+        : '/';
       navigate(from, { replace: true });
     } catch (err) {
       console.error('Registration error:', err);
