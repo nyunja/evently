@@ -58,7 +58,8 @@ const LandingPage: React.FC = () => {
   }
 
   if (error) {
-    const is404 = error.includes('404') || error.toLowerCase().includes('not found');
+    const errorMessage = typeof error === 'string' ? error : 'An unexpected error occurred';
+    const is404 = errorMessage.includes('404') || errorMessage.toLowerCase().includes('not found');
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4 px-4 text-center">
         <div className={`p-4 ${is404 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'} rounded-full`}>
@@ -70,7 +71,7 @@ const LandingPage: React.FC = () => {
         <p className="text-gray-500 max-w-md">
           {is404 
             ? "We couldn't find any upcoming events on the server. If this is a new deployment, the server might still be initializing or running database migrations." 
-            : error
+            : errorMessage
           }
         </p>
         <button 
