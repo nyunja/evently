@@ -16,7 +16,7 @@ interface User {
   };
 }
 
-interface Booking {
+export interface Booking {
   id: string;
   eventId: string;
   eventTitle: string;
