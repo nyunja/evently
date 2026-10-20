@@ -8,6 +8,21 @@ import {
 import { useEvents, Event } from '../context/EventContext';
 import api from '../services/api';
 
+const emptyEventForm = () => ({
+  title: '',
+  date: '',
+  time: '',
+  venue: '',
+  location: '',
+  category: '',
+  price: '',
+  description: '',
+  capacity: '100',
+  image: '',
+  has_assigned_seats: false,
+  extras: [] as { name: string; price: string; description: string }[],
+});
+
 const AdminPage: React.FC = () => {
   const { events, addEvent, deleteEvent, updateEventStatus, fetchEvents } = useEvents();
   interface AdminUser {
@@ -50,25 +65,14 @@ const AdminPage: React.FC = () => {
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [statsData, setStatsData] = useState<StatsData | null>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState(false);
+  const [addEventError, setAddEventError] = useState('');
 
   const [qrCodeInput, setQrCodeInput] = useState('');
   const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(null);
   const [checkInError, setCheckInError] = useState('');
 
-  const [newEvent, setNewEvent] = useState({
-    title: '',
-    date: '',
-    time: '',
-    venue: '',
-    location: '',
-    category: '',
-    price: '',
-    description: '',
-    capacity: '100',
-    image: '',
-    has_assigned_seats: false,
-    extras: [] as { name: string; price: string; description: string }[],
-  });
+  const [newEvent, setNewEvent] = useState(emptyEventForm);
 
   const tabs = [
     { id: 'overview', label: 'Overview', icon: BarChart3 },
@@ -103,7 +107,18 @@ const AdminPage: React.FC = () => {
     loadAdminData();
   }, [activeTab, fetchEvents]);
 
+  const resetNewEvent = () => {
+    setNewEvent(emptyEventForm());
+    setAddEventError('');
+  };
+
+  const closeAddEvent = () => {
+    resetNewEvent();
+    setShowAddEvent(false);
+  };
+
   const handleAddEvent = async () => {
+    setAddEventError('');
     try {
       const eventData = {
         ...newEvent,
@@ -116,23 +131,10 @@ const AdminPage: React.FC = () => {
       };
 
       await addEvent(eventData as Omit<Event, 'id' | 'status'>);
-      setNewEvent({
-        title: '',
-        date: '',
-        time: '',
-        venue: '',
-        location: '',
-        category: '',
-        price: '',
-        description: '',
-        capacity: '100',
-        image: '',
-        has_assigned_seats: false,
-        extras: [],
-      });
-      setShowAddEvent(false);
+      closeAddEvent();
     } catch (err) {
       console.error('Failed to add event:', err);
+      setAddEventError(err instanceof Error ? err.message : 'Failed to add event');
     }
   };
 
@@ -144,16 +146,18 @@ const AdminPage: React.FC = () => {
   };
 
   const updateExtraField = (index: number, field: string, value: string) => {
-    const item = updatedExtras[index];
-    if (item) {
-      (item as Record<string, string>)[field] = value;
-    }
+    const updatedExtras = newEvent.extras.map((extra, extraIndex) =>
+      extraIndex === index ? { ...extra, [field]: value } : extra
+    );
     setNewEvent({ ...newEvent, extras: updatedExtras });
   };
 
   const handleApprove = async (id: string) => {
     try {
       await updateEventStatus(id, 'approved');
+      if (activeTab === 'pending') {
+        await fetchEvents('pending');
+      }
     } catch (err) {
       console.error('Approval failed', err);
     }
@@ -163,9 +167,21 @@ const AdminPage: React.FC = () => {
     try {
       if (window.confirm('Are you sure you want to reject this event?')) {
         await updateEventStatus(id, 'rejected');
+        if (activeTab === 'pending') {
+          await fetchEvents('pending');
+        }
       }
     } catch (err) {
       console.error('Rejection failed', err);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Delete this event? This action cannot be undone.')) return;
+    try {
+      await deleteEvent(id);
+    } catch (err) {
+      console.error('Delete failed', err);
     }
   };
 
@@ -244,7 +260,10 @@ const AdminPage: React.FC = () => {
               <p className="text-gray-600">Review events and manage platform activity</p>
             </div>
             <button
-              onClick={() => setShowAddEvent(true)}
+              onClick={() => {
+                resetNewEvent();
+                setShowAddEvent(true);
+              }}
               className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-6 py-3 rounded-2xl font-semibold hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg flex items-center space-x-2"
             >
               <Plus className="w-5 h-5" />
@@ -259,7 +278,7 @@ const AdminPage: React.FC = () => {
             <div className="bg-white rounded-3xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-gray-800">Create New Event</h2>
-                <button onClick={() => setShowAddEvent(false)} className="text-gray-400 hover:text-gray-600">
+                <button onClick={closeAddEvent} className="text-gray-400 hover:text-gray-600">
                   <XCircle className="w-6 h-6" />
                 </button>
               </div>
@@ -435,9 +454,15 @@ const AdminPage: React.FC = () => {
                   </div>
                 </div>
 
+                {addEventError && (
+                  <div className="p-4 bg-red-50 text-red-600 rounded-2xl text-sm font-medium border border-red-100">
+                    {addEventError}
+                  </div>
+                )}
+
                 <div className="flex space-x-4 pt-4">
                   <button
-                    onClick={() => setShowAddEvent(false)}
+                    onClick={closeAddEvent}
                     className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-2xl font-bold hover:bg-gray-200 transition-colors"
                   >
                     Cancel
@@ -469,6 +494,10 @@ const AdminPage: React.FC = () => {
           </div>
 
           <div className="p-8">
+            {activeTab === 'overview' && isLoadingStats && (
+              <p className="text-sm text-gray-500 mb-4">Loading dashboard stats…</p>
+            )}
+
             {activeTab === 'overview' && (
               <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {stats.map((stat) => (
@@ -560,7 +589,7 @@ const AdminPage: React.FC = () => {
                                 <button className="p-2 text-gray-400 hover:bg-gray-100 rounded-xl transition-colors">
                                   <Edit className="w-5 h-5" />
                                 </button>
-                                <button onClick={() => deleteEvent(event.id)} className="p-2 text-gray-400 hover:bg-gray-100 rounded-xl transition-colors">
+                                <button onClick={() => handleDelete(event.id)} className="p-2 text-gray-400 hover:bg-gray-100 rounded-xl transition-colors">
                                   <Trash2 className="w-5 h-5" />
                                 </button>
                               </div>
