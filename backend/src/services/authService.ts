@@ -4,6 +4,9 @@ import crypto from 'crypto';
 import db from '../config/db.js';
 import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from '../config/auth.js';
 
+const httpError = (message: string, statusCode: number): Error =>
+  Object.assign(new Error(message), { statusCode });
+
 export interface User {
   id: number;
   name: string;
@@ -40,12 +43,12 @@ export class AuthService {
 
     const user = result.rows[0];
     if (!user) {
-      throw new Error('Invalid email or password');
+      throw httpError('Invalid email or password', 401);
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      throw new Error('Invalid email or password');
+      throw httpError('Invalid email or password', 401);
     }
 
     const tokens = await this.generateTokens(user);

@@ -18,7 +18,8 @@ export class AuthController {
       if (err.message.includes('unique constraint') || err.message.includes('already registered')) {
         return res.status(400).json({ error: 'Email already registered' });
       }
-      res.status(500).json({ error: err.message || 'Registration failed' });
+      console.error('Registration failed:', err);
+      res.status(500).json({ error: 'Registration failed. Please try again.' });
     }
   }
 
@@ -32,7 +33,13 @@ export class AuthController {
       const result = await AuthService.login(email, password);
       res.status(200).json(result);
     } catch (err: any) {
-      res.status(401).json({ error: err.message || 'Authentication failed' });
+      // Only deliberate credential failures are reported as 401. Anything else
+      // (for example a database outage) is logged and hidden from the client.
+      if (err.statusCode === 401) {
+        return res.status(401).json({ error: err.message });
+      }
+      console.error('Login failed:', err);
+      res.status(500).json({ error: 'Login failed. Please try again.' });
     }
   }
 
@@ -58,7 +65,8 @@ export class AuthController {
       }
       res.status(200).json({ message: 'Logged out successfully' });
     } catch (err: any) {
-      res.status(500).json({ error: err.message || 'Logout failed' });
+      console.error('Logout failed:', err);
+      res.status(500).json({ error: 'Logout failed. Please try again.' });
     }
   }
 
@@ -73,7 +81,8 @@ export class AuthController {
       }
       res.json({ user });
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      console.error('Loading current user failed:', err);
+      res.status(500).json({ error: 'Could not load your account. Please try again.' });
     }
   }
 }
