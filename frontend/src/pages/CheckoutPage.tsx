@@ -33,17 +33,11 @@ const CheckoutPage: React.FC = () => {
   const [reservationId, setReservationId] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   
-  const [paymentMethod, setPaymentMethod] = useState('card');
+  const [paymentMethod, setPaymentMethod] = useState('wallet');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [bookingResult, setBookingResult] = useState<Booking | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cardDetails, setCardDetails] = useState({
-    number: '',
-    expiry: '',
-    cvv: '',
-    name: ''
-  });
 
   // Get checkout data from URL params. The total is never read from the URL;
   // it is always derived from the event and its extras catalogue.
@@ -153,13 +147,8 @@ const CheckoutPage: React.FC = () => {
     setError(null);
     
     try {
-      // 1. Process payment (mock for card/phone, but wallet is handled by backend)
-      if (paymentMethod !== 'wallet') {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-      }
-      
-      // 2. Create booking on backend using reservationId. The server computes
-      // the authoritative total; no price is sent from the client.
+      // Wallet is the only payment method. The server computes the total from
+      // the reservation and deducts it; no price is sent from the client.
       const response = await api.post('/bookings', {
         reservationId,
         extras: selectedExtras,
@@ -260,27 +249,21 @@ const CheckoutPage: React.FC = () => {
               
               <div className="grid grid-cols-3 gap-4 mb-6">
                 <button
-                  onClick={() => setPaymentMethod('card')}
-                  className={`p-4 rounded-2xl border-2 transition-all ${
-                    paymentMethod === 'card'
-                      ? 'border-emerald-500 bg-emerald-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
+                  disabled
+                  className="p-4 rounded-2xl border-2 border-gray-200 opacity-50 cursor-not-allowed"
                 >
                   <CreditCard className="w-8 h-8 mx-auto mb-2 text-gray-600" />
                   <p className="text-sm font-medium">Card</p>
+                  <p className="text-xs text-gray-500">Coming soon</p>
                 </button>
                 
                 <button
-                  onClick={() => setPaymentMethod('phone')}
-                  className={`p-4 rounded-2xl border-2 transition-all ${
-                    paymentMethod === 'phone'
-                      ? 'border-emerald-500 bg-emerald-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
+                  disabled
+                  className="p-4 rounded-2xl border-2 border-gray-200 opacity-50 cursor-not-allowed"
                 >
                   <Smartphone className="w-8 h-8 mx-auto mb-2 text-gray-600" />
                   <p className="text-sm font-medium">Mobile</p>
+                  <p className="text-xs text-gray-500">Coming soon</p>
                 </button>
                 
                 <button
@@ -296,64 +279,6 @@ const CheckoutPage: React.FC = () => {
                 </button>
               </div>
 
-              {/* Card Form */}
-              {paymentMethod === 'card' && (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Card Number
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="1234 5678 9012 3456"
-                      value={cardDetails.number}
-                      onChange={(e) => setCardDetails({...cardDetails, number: e.target.value})}
-                      className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
-                    />
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Expiry Date
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="MM/YY"
-                        value={cardDetails.expiry}
-                        onChange={(e) => setCardDetails({...cardDetails, expiry: e.target.value})}
-                        className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        CVV
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="123"
-                        value={cardDetails.cvv}
-                        onChange={(e) => setCardDetails({...cardDetails, cvv: e.target.value})}
-                        className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Cardholder Name
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="John Doe"
-                      value={cardDetails.name}
-                      onChange={(e) => setCardDetails({...cardDetails, name: e.target.value})}
-                      className="w-full px-4 py-3 bg-gray-50 rounded-2xl border-0 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
-                    />
-                  </div>
-                </div>
-              )}
-
               {/* Wallet Balance */}
               {paymentMethod === 'wallet' && (
                 <div className="bg-gray-50 rounded-2xl p-6">
@@ -368,16 +293,6 @@ const CheckoutPage: React.FC = () => {
                       Insufficient balance. Please add funds or choose another payment method.
                     </p>
                   )}
-                </div>
-              )}
-
-              {/* Mobile Payment */}
-              {paymentMethod === 'phone' && (
-                <div className="bg-gray-50 rounded-2xl p-6 text-center">
-                  <Smartphone className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-                  <p className="text-gray-600">
-                    You'll receive an SMS with payment instructions
-                  </p>
                 </div>
               )}
             </div>
