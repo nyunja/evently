@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { isAxiosError } from 'axios';
 import api from '../services/api';
 
 interface User {
@@ -84,8 +85,12 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
           setBookings(bookingsResponse.data);
         } catch (error) {
           console.error('Failed to restore session', error);
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
+          // Only an invalid session is cleared. Other failures, such as a
+          // database outage, keep the tokens so a later visit can recover.
+          if (isAxiosError(error) && error.response?.status === 401) {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+          }
         }
       }
       setIsLoading(false);
