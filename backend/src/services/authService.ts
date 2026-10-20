@@ -100,7 +100,12 @@ export class AuthService {
     const payload = { userId: user.id, email: user.email, role: user.role };
     
     const accessToken = jwt.sign(payload, JWT_ACCESS_SECRET, { expiresIn: '15m' });
-    const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: '7d' });
+    // Refresh tokens are stored by hash and must be unique. Without a jti, two
+    // tokens issued for the same user in the same second are identical.
+    const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, {
+      expiresIn: '7d',
+      jwtid: crypto.randomUUID(),
+    });
 
     const tokenHash = this.hashToken(refreshToken);
     const expiresAt = new Date();
