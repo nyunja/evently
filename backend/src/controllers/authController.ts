@@ -53,7 +53,11 @@ export class AuthController {
       const tokens = await AuthService.refresh(refreshToken);
       res.status(200).json(tokens);
     } catch (err: any) {
-      res.status(401).json({ error: err.message || 'Invalid refresh token' });
+      if (err.statusCode === 401) {
+        return res.status(401).json({ error: err.message });
+      }
+      console.error('Token refresh failed:', err);
+      res.status(500).json({ error: 'Session refresh failed. Please try again.' });
     }
   }
 

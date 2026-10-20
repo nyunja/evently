@@ -60,39 +60,44 @@ export class AuthService {
   }
 
   static async refresh(refreshToken: string) {
+    // Only a bad or revoked token is reported as 401. Database errors propagate
+    // so the controller can answer 500 and the client keeps its session.
+    let payload: any;
     try {
-      const payload = jwt.verify(refreshToken, JWT_REFRESH_SECRET) as any;
-      const tokenHash = this.hashToken(refreshToken);
-
-      const result = await db.query(
-        'SELECT * FROM refresh_tokens WHERE token_hash = $1 AND user_id = $2',
-        [tokenHash, payload.userId]
-      );
-
-      const tokenEntry = result.rows[0];
-      if (!tokenEntry) {
-        throw new Error('Invalid refresh token');
-      }
-
-      if (new Date(tokenEntry.expires_at) < new Date()) {
-        await this.revokeRefreshToken(refreshToken);
-        throw new Error('Refresh token expired');
-      }
-
-      // Important: Fetch fresh user data to include current role
-      const userResult = await db.query('SELECT * FROM users WHERE id = $1', [payload.userId]);
-      const user = userResult.rows[0];
-      
-      if (!user) throw new Error('User not found');
-
-      // Generate new pair and rotate refresh token
-      await this.revokeRefreshToken(refreshToken);
-      const tokens = await this.generateTokens(user);
-
-      return tokens;
-    } catch (err) {
-      throw new Error('Invalid refresh token');
+      payload = jwt.verify(refreshToken, JWT_REFRESH_SECRET);
+    } catch {
+      throw httpError('Invalid refresh token', 401);
     }
+
+    const tokenHash = this.hashToken(refreshToken);
+    const result = await db.query(
+      'SELECT * FROM refresh_tokens WHERE token_hash = $1 AND user_id = $2',
+      [tokenHash, payload.userId]
+    );
+
+    const tokenEntry = result.rows[0];
+    if (!tokenEntry) {
+      throw httpError('Invalid refresh token', 401);
+    }
+
+    if (new Date(tokenEntry.expires_at) < new Date()) {
+      await this.revokeRefreshToken(refreshToken);
+      throw httpError('Invalid refresh token', 401);
+    }
+
+    // Fetch fresh user data so the new tokens carry the current role.
+    const userResult = await db.query('SELECT * FROM users WHERE id = $1', [payload.userId]);
+    const user = userResult.rows[0];
+    if (!user) {
+      throw httpError('Invalid refresh token', 401);
+    }
+
+    // Issue the new pair before revoking the old token. A database error in
+    // between then leaves the user with a valid session rather than none.
+    const tokens = await this.generateTokens(user);
+    await this.revokeRefreshToken(refreshToken);
+
+    return tokens;
   }
 
   static async logout(refreshToken: string) {
