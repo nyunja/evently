@@ -282,8 +282,6 @@ These are tracked in [`docs/user-testing-report.md`](docs/user-testing-report.md
 
 - Events created by non-admin users are approved automatically (`backend/src/controllers/eventController.ts`), which bypasses the admin approval queue.
 - Infinite scroll on the events page does not load later pages.
-- Checkout parameters are lost when a signed-out user logs in partway through checkout.
-- Card and mobile payment paths charge the wallet balance rather than a payment provider.
 
 ## Contributing
 
