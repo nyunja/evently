@@ -121,18 +121,24 @@ export const getFilteredEvents = async (query: EventQuery): Promise<PaginatedEve
   }
 
   if (date_filter) {
+    // `date` is stored as free text for backwards compatibility (e.g. legacy
+    // seed values like "Tonight"). Only rows with an ISO date are comparable;
+    // everything else is treated as not matching instead of throwing a cast
+    // error that would 500 the whole request.
+    const safeEventDate = `(CASE WHEN e.date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN e.date::date END)`;
+
     switch (date_filter) {
       case 'today':
-        conditions.push(`e.date::date = CURRENT_DATE`);
+        conditions.push(`${safeEventDate} = CURRENT_DATE`);
         break;
       case 'tomorrow':
-        conditions.push(`e.date::date = CURRENT_DATE + INTERVAL '1 day'`);
+        conditions.push(`${safeEventDate} = CURRENT_DATE + INTERVAL '1 day'`);
         break;
       case 'this-week':
-        conditions.push(`e.date::date >= CURRENT_DATE AND e.date::date <= CURRENT_DATE + INTERVAL '7 days'`);
+        conditions.push(`${safeEventDate} >= CURRENT_DATE AND ${safeEventDate} <= CURRENT_DATE + INTERVAL '7 days'`);
         break;
       case 'this-month':
-        conditions.push(`e.date::date >= DATE_TRUNC('month', CURRENT_DATE) AND e.date::date < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')`);
+        conditions.push(`${safeEventDate} >= DATE_TRUNC('month', CURRENT_DATE) AND ${safeEventDate} < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')`);
         break;
     }
   }
@@ -386,7 +392,7 @@ export const getRecommendedEvents = async (eventId: number, limit: number = 3): 
       WHERE u.user_id IN (SELECT user_id FROM event_users)
         AND e.id != $1
         AND e.status = 'approved'
-        AND e.date::date >= CURRENT_DATE
+        AND (CASE WHEN e.date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN e.date::date END) >= CURRENT_DATE
       GROUP BY e.id
       ORDER BY shared_users DESC
       LIMIT $2
@@ -415,7 +421,7 @@ export const getRecommendedEvents = async (eventId: number, limit: number = 3): 
         WHERE e.category = $1
           AND e.id != ALL($2)
           AND e.status = 'approved'
-          AND e.date::date >= CURRENT_DATE
+          AND (CASE WHEN e.date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN e.date::date END) >= CURRENT_DATE
         ORDER BY e.rating DESC, e.date ASC
         LIMIT $3
       `;

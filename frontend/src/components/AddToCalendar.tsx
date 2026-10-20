@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { CalendarPlus, Download, ExternalLink } from 'lucide-react';
 import { Event } from '../context/EventContext';
-import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
+import { generateGoogleCalendarUrl, downloadIcsFile, parseEventDate } from '../utils/calendar';
 
 interface AddToCalendarProps {
   event: Event;
@@ -11,6 +11,7 @@ interface AddToCalendarProps {
 const AddToCalendar: React.FC<AddToCalendarProps> = ({ event, className = '' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const calendarAvailable = parseEventDate(event.date, event.time) !== null;
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -28,9 +29,11 @@ const AddToCalendar: React.FC<AddToCalendarProps> = ({ event, className = '' }) 
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setIsOpen(!isOpen);
+          if (calendarAvailable) setIsOpen(!isOpen);
         }}
-        className="flex items-center space-x-2 text-emerald-600 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-colors text-sm font-medium border border-emerald-200"
+        disabled={!calendarAvailable}
+        title={calendarAvailable ? undefined : 'Calendar export is unavailable because this event has no valid date'}
+        className="flex items-center space-x-2 text-emerald-600 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-colors text-sm font-medium border border-emerald-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
       >
         <CalendarPlus className="w-4 h-4" />
         <span>Add to Calendar</span>
@@ -39,7 +42,7 @@ const AddToCalendar: React.FC<AddToCalendarProps> = ({ event, className = '' }) 
       {isOpen && (
         <div className="absolute top-full left-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 py-2 z-50 animate-in fade-in zoom-in-95 duration-200">
           <a
-            href={generateGoogleCalendarUrl(event)}
+            href={generateGoogleCalendarUrl(event) || '#'}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
