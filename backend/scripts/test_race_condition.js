@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const { Pool } = pg;
-const API_URL = `http://localhost:${process.env.PORT || 5001}/api`;
+const API_URL = `http://localhost:${process.env.PORT || 5000}/api`;
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,

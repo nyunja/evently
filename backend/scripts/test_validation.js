@@ -33,7 +33,7 @@ async function testEndpoint(name, url, method, body, expectedStatus, token = nul
 }
 
 async function runAll() {
-  const host = 'http://localhost:5001';
+  const host = 'http://localhost:5000';
   let overallPassed = true;
 
   // Test 1: Register with invalid fields (e.g. short password, bad email)
