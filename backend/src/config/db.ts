@@ -28,9 +28,11 @@ pool.on('connect', () => {
   console.log('Connected to PostgreSQL database');
 });
 
+// An idle client loses its connection when the database restarts or drops it.
+// The pool discards that client, and the next query opens a new one, so this is
+// logged rather than treated as fatal.
 pool.on('error', (err) => {
-  console.error('Unexpected error on idle client', err);
-  process.exit(-1);
+  console.error('Unexpected error on idle PostgreSQL client', err);
 });
 
 export default {
