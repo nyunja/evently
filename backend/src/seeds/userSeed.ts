@@ -1,6 +1,12 @@
 import db from '../config/db.js';
 import bcrypt from 'bcryptjs';
 
+const isoDate = (daysFromNow: number): string => {
+  const date = new Date();
+  date.setDate(date.getDate() + daysFromNow);
+  return date.toISOString().slice(0, 10);
+};
+
 async function seed() {
   try {
     console.log('Starting user seeding process...');
@@ -63,7 +69,7 @@ async function seed() {
       {
         title: 'Tech Summit 2024',
         description: 'The biggest tech event of the year.',
-        date: '2024-11-20',
+        date: isoDate(20),
         time: '09:00',
         venue: 'Tech Hub',
         location: 'Silicon Valley',
@@ -77,7 +83,7 @@ async function seed() {
       {
         title: 'Community Music Night',
         description: 'Relax and enjoy local artists.',
-        date: '2024-12-05',
+        date: isoDate(27),
         time: '19:00',
         venue: 'The Garage',
         location: 'Portland, OR',

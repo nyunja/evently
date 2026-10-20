@@ -1,10 +1,16 @@
 import db from '../config/db.js';
 
+const isoDate = (daysFromNow: number): string => {
+  const date = new Date();
+  date.setDate(date.getDate() + daysFromNow);
+  return date.toISOString().slice(0, 10);
+};
+
 const events = [
   {
     title: 'Summer Music Festival',
     description: 'Join us for an unforgettable evening of live music featuring top artists from around the world.',
-    date: 'July 15, 2024',
+    date: isoDate(10),
     time: '18:00',
     venue: 'Central Park',
     location: 'New York, NY',
@@ -19,7 +25,7 @@ const events = [
   {
     title: 'Tech Conference 2024',
     description: 'Discover the latest in technology with industry leaders and innovative startups.',
-    date: 'August 22, 2024',
+    date: isoDate(20),
     time: '09:00',
     venue: 'Convention Center',
     location: 'San Francisco, CA',
@@ -33,7 +39,7 @@ const events = [
   {
     title: 'Broadway Show',
     description: 'Experience the magic of Broadway with this acclaimed musical production.',
-    date: 'September 10, 2024',
+    date: isoDate(30),
     time: '20:00',
     venue: 'Theatre District',
     location: 'New York, NY',
@@ -47,7 +53,7 @@ const events = [
   {
     title: 'Jazz Night',
     description: 'A smooth evening of jazz music at the Blue Note.',
-    date: 'Tonight',
+    date: isoDate(0),
     time: '21:00',
     venue: 'Blue Note',
     location: 'New York, NY',
@@ -61,7 +67,7 @@ const events = [
   {
     title: 'Stand-up Comedy',
     description: 'Laugh your heart out with the best comedians in town.',
-    date: 'Tomorrow',
+    date: isoDate(1),
     time: '20:30',
     venue: 'Comedy Club',
     location: 'Chicago, IL',
@@ -75,7 +81,7 @@ const events = [
   {
     title: 'Art Exhibition',
     description: 'Explore contemporary art at the Modern Gallery.',
-    date: 'This Weekend',
+    date: isoDate(3),
     time: '10:00',
     venue: 'Modern Gallery',
     location: 'Los Angeles, CA',
@@ -89,7 +95,7 @@ const events = [
   {
     title: 'Food Festival',
     description: 'Taste cuisines from all over the world at the City Square.',
-    date: 'Next Week',
+    date: isoDate(7),
     time: '12:00',
     venue: 'City Square',
     location: 'Austin, TX',
