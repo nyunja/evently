@@ -1,55 +1,33 @@
-# Evently Frontend
+# Evently Web App
 
-The frontend for Evently, a modern event discovery and management platform. Built with a focus on premium design, smooth interactions, and type safety.
+The React frontend for [Evently](../README.md). It is built with React 18, TypeScript, Vite, and Tailwind CSS.
 
-## 🚀 Technologies
+For setup, environment variables, and the API reference, see the [root README](../README.md).
 
-- **Core**: [React 18](https://reactjs.org/) + [TypeScript](https://www.typescriptlang.org/)
-- **Build Tool**: [Vite](https://vitejs.dev/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **State Management**: React Context API
-- **Routing**: [React Router Dom v6](https://reactrouter.com/)
+## Scripts
 
-## 🛠️ Getting Started
+Run these from the repository root. Dependencies are installed once with `npm install` at the root.
 
-### Prerequisites
+| Command | Description |
+| --- | --- |
+| `npm run dev --workspace=frontend` | Start the Vite dev server at http://localhost:5173. `/api` is proxied to http://localhost:5000. |
+| `npm run build --workspace=frontend` | Create a production build in `frontend/dist/`. |
+| `npm run preview --workspace=frontend` | Serve the production build locally. |
+| `npm run lint --workspace=frontend` | Run ESLint. |
 
-- Node.js (v18+)
-- npm
+## Configuration
 
-### Installation
+| Variable | Default | Description |
+| --- | --- | --- |
+| `VITE_API_URL` | `http://localhost:5000/api` | API base URL. `/api` is appended if missing. Inlined at build time. |
 
-1. Navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Start the development server:
-   ```bash
-   npm run dev
-   ```
+## Structure
 
-## 🔌 API Integration
+- `src/pages`: Route-level screens, such as the events list, event detail, checkout, profile, admin, and auth pages.
+- `src/components`: Shared UI, including the header, sidebar, calendar export, event map, skeleton loaders, route guard, and error boundary.
+- `src/context`: React Context providers for events, the signed-in user, and notifications.
+- `src/hooks`: Reusable hooks such as `useDebounce` and `useInfiniteScroll`.
+- `src/services/api.ts`: Axios client. It attaches the access token and refreshes it on `401`.
+- `src/utils/calendar.ts`: Helpers that build `.ics` files and Google Calendar links.
 
-The frontend is configured to proxy `/api` requests to the backend server (default: `http://localhost:5000`). 
-
-- **Proxy configuration**: Found in `vite.config.ts`.
-- **Event Context**: Data fetching is handled in `src/context/EventContext.tsx`.
-
-## ✨ Features
-
-- **Discover Events**: Search and filter events by category, price, and date.
-- **Event Details**: Deep dive into event descriptions, locations, and timings.
-- **Responsive Design**: Fully optimized for mobile, tablet, and desktop views.
-- **Premium Aesthetics**: High-end gradients, glassmorphism, and micro-animations.
-
-## 📁 Project Structure
-
-- `src/components`: Reusable UI components (Sidebar, Header, etc.).
-- `src/pages`: Main application pages.
-- `src/context`: Global state providers for Events and Users.
-- `src/assets`: Static assets and global styles.
+UI conventions, such as colours, spacing, and component patterns, are in [`docs/style-guide.md`](../docs/style-guide.md).
